@@ -1,15 +1,19 @@
-/** 시작 안내, 시간 막대, 화질 설정. 화면에 나타나는 글자는 이것이 전부다. */
+/** 시작 안내, 시간 막대, 소리와 화질 설정. 화면에 나타나는 글자는 이것이 전부다. */
 import { T_MAX, T_MIN } from './time/evening';
+import type { Sound, Track } from './sound/sound';
 import type { Flow } from './time/flow';
 export type Quality = 'high' | 'medium' | 'low';
 export class Ui {
   private idle = 0; private bar = document.getElementById('bar')!; private range = document.getElementById('time') as HTMLInputElement; private play = document.getElementById('play') as HTMLButtonElement; private label = document.getElementById('label')!; private start = document.getElementById('start')!; private seen = '';
-  constructor(private flow: Flow, quality: Quality, on: { start: () => void; quality: (q: Quality) => void }) {
+  constructor(private flow: Flow, quality: Quality, sound: Sound, on: { start: () => void; quality: (q: Quality) => void }) {
     this.range.min = String(T_MIN); this.range.max = String(T_MAX); this.range.step = '0.05';
     this.range.addEventListener('input', () => { this.flow.set(+this.range.value); this.wake(); }); this.play.addEventListener('click', () => { this.flow.toggle(); this.wake(); this.play.blur(); });
     addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey) return; if (e.code === 'KeyT' && this.start.hidden) { this.flow.toggle(); this.wake(); } });
     addEventListener('mousemove', () => { if (!document.pointerLockElement) this.wake(); });
     const btn = [...document.querySelectorAll<HTMLButtonElement>('#quality button')], mark = (q: string) => btn.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === q))); mark(quality); btn.forEach((b) => b.addEventListener('click', () => { mark(b.dataset.q!); on.quality(b.dataset.q as Quality); this.wake(); b.blur(); }));
+    const snd = [...document.querySelectorAll<HTMLButtonElement>('#sound button')], heard = () => snd.forEach((b) => b.setAttribute('aria-pressed', String(sound.on[b.dataset.s as Track]))); heard();
+    snd.forEach((b) => b.addEventListener('click', () => { const t = b.dataset.s as Track; sound.set(t, !sound.on[t]); heard(); this.wake(); b.blur(); }));
+    addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.code !== 'KeyM' || !this.start.hidden) return; sound.toggleAll(); heard(); this.wake(); });
     document.getElementById('go')!.addEventListener('click', () => { this.start.hidden = true; on.start(); this.wake(); });
   }
   welcome() { this.start.hidden = false; }

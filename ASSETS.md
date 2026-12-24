@@ -20,6 +20,14 @@
 | `noto-kr-700`, `noto-latin-700` | Noto Sans KR | npm `@fontsource/noto-sans-kr` |
 | `blackhan-kr`, `blackhan-latin` | Black Han Sans | npm `@fontsource/black-han-sans` |
 
+## 소리
+
+| 파일 (`public/sound/`) | 원본 | 라이선스 |
+|---|---|---|
+| `step1`~`step6` | TinyWorlds, "Different steps on wood, stone, leaves, gravel and mud", https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | CC0 |
+
+원본의 자갈 소리(`gravel.ogg`)를 조금씩 다른 빠르기로 느리게 틀어 음을 낮추고, 높은 소리를 깎아 여섯 벌을 만들었다.
+
 ## 직접 만든 것
 
-그 밖의 형태, 무늬, 간판 그림은 모두 코드로 만든다. 3D 모델은 외부에서 가져오지 않았다.
+그 밖의 형태, 무늬, 간판 그림은 모두 코드로 만든다. 배경 음악도 음원 파일 없이 브라우저에서 만들어 낸다(`src/sound/music.ts`). 3D 모델은 외부에서 가져오지 않았다.

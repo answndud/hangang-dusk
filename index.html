@@ -27,8 +27,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffd9a0;outline-offse
 #time::-moz-range-track{height:3px;border-radius:2px;background:#ffffff55}#time::-moz-range-progress{height:3px;background:#f6cdbf}
 #time::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5px;border-radius:50%;background:#fff}
 #time::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#fff}
-#quality{display:flex}#quality button{opacity:.62;padding:6px 7px}#quality button[aria-pressed=true]{opacity:1;font-weight:700}
-@media (max-width:560px){#label{display:none}}
+#quality,#sound{display:flex}#quality button,#sound button{opacity:.62;padding:6px 7px}#quality button[aria-pressed=true],#sound button[aria-pressed=true]{opacity:1;font-weight:700}
+#sound button[aria-pressed=false]{text-decoration:line-through}
+@media (max-width:560px){#label{display:none}#bar{flex-wrap:wrap;justify-content:center}}
 @media (prefers-reduced-motion:reduce){#bar{transition:none}}
 </style>
 </head>
@@ -36,10 +37,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffd9a0;outline-offse
 <div id="fade"></div>
 <section id="start" hidden>
   <h1>비 갠 저녁, 뚝섬한강공원</h1>
-  <dl><dt>W A S D</dt><dd>걷기</dd><dt>마우스</dt><dd>둘러보기</dd><dt>Shift</dt><dd>빠르게 걷기</dd><dt>T</dt><dd>저녁 시간 멈추기, 잇기</dd><dt>Esc</dt><dd>마우스를 풀고 시간과 화질 고르기</dd></dl>
+  <dl><dt>W A S D</dt><dd>걷기</dd><dt>마우스</dt><dd>둘러보기</dd><dt>Shift</dt><dd>빠르게 걷기</dd><dt>T</dt><dd>저녁 시간 멈추기, 잇기</dd><dt>M</dt><dd>소리 끄기, 켜기</dd><dt>Esc</dt><dd>마우스를 풀고 시간, 소리, 화질 고르기</dd></dl>
   <button id="go" disabled>불러오는 중</button>
 </section>
 <div id="bar"><button id="play">멈춤</button><input id="time" type="range" aria-label="해가 진 뒤 지난 시간(분)" /><span id="label"></span>
+  <div id="sound" role="group" aria-label="소리"><button data-s="music">음악</button><button data-s="steps">발소리</button></div>
   <div id="quality" role="group" aria-label="화질"><button data-q="high">높음</button><button data-q="medium">보통</button><button data-q="low">낮음</button></div></div>
 <script type="module" src="/src/main.ts"></script>
 </body>

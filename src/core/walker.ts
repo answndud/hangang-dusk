@@ -5,6 +5,8 @@ import type { Viewpoint } from './viewpoint';
 
 export class Walker {
   enabled = false;
+  /** 발이 땅에 닿을 때마다 불린다. speed는 m/s */
+  onStep: (speed: number) => void = () => {};
   private keys = new Set<string>(); private vx = 0; private vz = 0; private phase = 0; private sway = 0; private drag = false;
   constructor(private view: Viewpoint, private el: HTMLElement, private onLock: (on: boolean) => void) {
     addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey) this.keys.add(e.code); }); addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
@@ -21,7 +23,8 @@ export class Walker {
     const sy = Math.sin(v.yaw), cy = Math.cos(v.yaw), tx = -sy * f + cy * s, tz = -cy * f - sy * s, a = 1 - Math.exp(-dt * 7); this.vx += (tx - this.vx) * a; this.vz += (tz - this.vz) * a;
     const ox = v.pos.x, oz = v.pos.z, n = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vz) * dt) / 0.12)); for (let i = 0; i < n; i++) { v.pos.x += (this.vx * dt) / n; v.pos.z += (this.vz * dt) / n; resolve(v.pos); }
     v.pos.y += (EYE - v.pos.y) * (1 - Math.exp(-dt * 4));
-    const real = dt > 0 ? Math.hypot(v.pos.x - ox, v.pos.z - oz) / dt : 0; this.phase += real * dt * (real > 2.3 ? 3.5 : 4.3); this.sway += (Math.min(real / 1.45, 1.5) - this.sway) * (1 - Math.exp(-dt * 6));
+    const real = dt > 0 ? Math.hypot(v.pos.x - ox, v.pos.z - oz) / dt : 0, foot = Math.floor(this.phase / Math.PI + 0.5); this.phase += real * dt * (real > 2.3 ? 3.5 : 4.3); if (Math.floor(this.phase / Math.PI + 0.5) > foot) this.onStep(real); // 눈높이가 가장 낮을 때 발이 닿는다
+    this.sway += (Math.min(real / 1.45, 1.5) - this.sway) * (1 - Math.exp(-dt * 6));
     v.offset.set(cy * Math.sin(this.phase) * 0.011 * this.sway, -Math.abs(Math.sin(this.phase)) * 0.021 * this.sway + 0.01 * this.sway, -sy * Math.sin(this.phase) * 0.011 * this.sway); v.roll = Math.sin(this.phase) * 0.0011 * this.sway;
   }
 }

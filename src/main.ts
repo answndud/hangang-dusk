@@ -17,6 +17,7 @@ import { createSteam } from './render/steam';
 import { noiseTexture, texturesReady, waveTexture } from './render/textures';
 import { U, applyEvening, lutData } from './render/uniforms';
 import { createWater } from './render/water';
+import { Sound } from './sound/sound';
 import { evening } from './time/evening';
 import { Flow } from './time/flow';
 import { type Quality, Ui } from './ui';
@@ -88,13 +89,14 @@ async function start() {
   }
 
   const fixed = params.view !== null || params.time !== null || params.train !== null || params.cam !== null;
-  const walker = new Walker(view, renderer.domElement, () => ui.wake()), ui = new Ui(flow, quality, { start: () => { walker.enabled = true; walker.lock(); flow.playing = true; }, quality: setQuality });
+  const walker = new Walker(view, renderer.domElement, () => ui.wake()), sound = new Sound(), ui = new Ui(flow, quality, sound, { start: () => { walker.enabled = true; walker.lock(); flow.playing = true; }, quality: setQuality });
+  walker.onStep = (speed) => sound.step(speed); for (const e of ['keydown', 'mousedown', 'click']) addEventListener(e, () => sound.unlock());
   if (fixed) walker.enabled = true; else { ui.welcome(); go.disabled = false; go.textContent = '걷기 시작'; }
-  w.__state = () => ({ minutes: flow.minutes, playing: flow.playing, x: view.pos.x, z: view.pos.z, yaw: view.yaw, clock, quality, scale: dynamic.scale });
+  w.__state = () => ({ minutes: flow.minutes, playing: flow.playing, x: view.pos.x, z: view.pos.z, yaw: view.yaw, clock, quality, scale: dynamic.scale, sound: sound.state });
   let clock = params.clock ?? 0, last = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now(), real = (now - last) / 1000, dt = Math.min(real, 0.1); last = now; if (!fixed && !document.hidden) dynamic.tick(real); clock += dt; U.uTime.value = clock;
-    flow.update(dt); light(flow.minutes, flow.playing ? 0.04 : 0); fade.style.opacity = String(1 - flow.light); walker.update(dt); ui.update(dt);
+    flow.update(dt); light(flow.minutes, flow.playing ? 0.04 : 0); fade.style.opacity = String(1 - flow.light); walker.update(dt); sound.update(); ui.update(dt);
     traffic.update(clock, params.train === null ? null : trainParamToZ(params.train)); draw(dt);
   });
 }
