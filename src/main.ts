@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GraphicsError, breathe, failed, opened } from './core/boot';
 import { type Params, params, parseParams } from './core/params';
 import { Viewpoint } from './core/viewpoint';
 import { Walker } from './core/walker';
@@ -36,16 +37,23 @@ const QUALITY = {
 } as const;
 /** 몇 픽셀보다 작은 조각을 빼는지: 본 화면, 바닥 거울, 강물 거울 */
 const CUT = [1.2, 2.2, 3] as const;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // 색 변환은 post.ts가 맡는다
-document.body.prepend(renderer.domElement);
-const go = document.getElementById('go') as HTMLButtonElement, fade = document.getElementById('fade')!;
+function createRenderer() {
+  try {
+    const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; // 색 변환은 post.ts가 맡는다
+    document.body.prepend(r.domElement); return r;
+  } catch (e) { throw new GraphicsError(String(e)); }
+}
+const go = document.getElementById('go')!, fade = document.getElementById('fade')!;
 const viewOf = (p: Params): View => (p.cam ? { name: '개발용', pos: [p.cam[0], p.cam[1], p.cam[2]], look: [p.cam[3], p.cam[4], p.cam[5]], fov: p.cam[6] } : (VIEWS[p.view ?? 1] ?? VIEWS[1]));
 
 async function start() {
+  if (params.still) document.body.classList.add('still');
+  const renderer = createRenderer();
   const scene = new THREE.Scene(), site = new THREE.Group(); site.rotation.y = SITE_ROT; scene.add(site); scene.matrixWorldAutoUpdate = false;
-  U.uCloudTex.value = noiseTexture(); { const t = await signTexture(); setSignTexture(t.signs, t.goods); }
-  const { group, ground: raw, look: lookStatic } = await loadStatic(); const steam = createSteam(), far = createFar(), sky = createSky(); site.add(group, steam, far); scene.add(sky);
+  await breathe(0.04); U.uCloudTex.value = noiseTexture(); { const t = await signTexture(); setSignTexture(t.signs, t.goods); }
+  await breathe(0.12);
+  const { group, ground: raw, look: lookStatic } = await loadStatic(); await breathe(0.5); const steam = createSteam(), far = createFar(), sky = createSky(); site.add(group, steam, far); scene.add(sky);
   const traffic = new Traffic(); site.add(traffic.group);
   const door = new StoreDoor(); site.add(door.group);
   const view = new Viewpoint(), flow = new Flow(params.time ?? 15), camera = new THREE.PerspectiveCamera(43.5, 1, 0.08, 9000);
@@ -80,17 +88,17 @@ async function start() {
   /** 매개변수만으로 정해지는 한 장. 렌더링이 느려도 언제나 같은 그림이 나온다. */
   const still = (p: Params) => { const c = p.clock ?? 0; U.uTime.value = c; traffic.update(c, p.train === null ? null : trainParamToZ(p.train)); light(p.time ?? 15, 0); view.set(viewOf(p)); door.set(p.door ?? 0); post.setEffects(p.fx); draw(Infinity); draw(Infinity); };
 
-  view.set(viewOf(params)); await texturesReady(); resize(); applyEvening(evening(15, lutData)); captureRoom(renderer, scene, eye, U.uSiteInv.value, site.matrixWorld, group, lookStatic);
+  await breathe(0.66); view.set(viewOf(params)); await texturesReady(); await breathe(0.72); resize(); applyEvening(evening(15, lutData)); captureRoom(renderer, scene, eye, U.uSiteInv.value, site.matrixWorld, group, lookStatic);
   if (!params.still) { // 시작하기 전에 셰이더를 모두 준비하고, 네 방향을 한 번씩 그려 텍스처와 버퍼도 올려 둔다. 걷다가 처음 보는 곳에서 멈추지 않게 한다
-    renderer.setRenderTarget(post.rt); await renderer.compileAsync(scene, camera); light(params.time ?? 15, 0);
-    for (let i = 0; i < 4; i++) { view.yaw = (i * Math.PI) / 2; traffic.update(0, 20 + i * 40); draw(Infinity); await new Promise((ok) => setTimeout(ok)); }
+    await breathe(0.76); renderer.setRenderTarget(post.rt); await renderer.compileAsync(scene, camera); light(params.time ?? 15, 0);
+    for (let i = 0; i < 4; i++) { view.yaw = (i * Math.PI) / 2; traffic.update(0, 20 + i * 40); draw(Infinity); await breathe(0.86 + i * 0.04); }
   }
   if (!params.still && !params.perf) dynamic = new DynamicScale(1 / q.fps, () => resize(), await refreshPeriod());
   still(params); addEventListener('resize', () => { resize(); if (params.still) still(params); });
   const w = window as unknown as { __ready: boolean; __show: (s: string) => void; __state: () => unknown }; w.__show = (s) => { still(parseParams(s)); renderer.getContext().finish(); }; w.__ready = true;
-  if (params.still) return;
+  if (params.still) { opened(false); return; }
   if (params.perf) {
-    const { measure } = await import('./render/perf'), px = (t: THREE.WebGLRenderTarget) => t.width * t.height, c = renderer.domElement; go.textContent = '재는 중'; let t = 0;
+    const { measure } = await import('./render/perf'), px = (t: THREE.WebGLRenderTarget) => t.width * t.height, c = renderer.domElement; document.body.classList.add('open'); go.textContent = '재는 중'; let t = 0;
     (window as unknown as { __perf: unknown }).__perf = await measure(renderer, Object.keys(VIEWS).map(Number), (v) => still({ ...params, view: v, time: params.time ?? 15, train: params.train ?? 0.5 }), (mark) => { t += 1 / 60; U.uTime.value = t; draw(1 / 60, mark); },
       () => ({ 화면: `${c.width}x${c.height}`, 장면: `${post.rt.width}x${post.rt.height}`, 표본: post.rt.samples, '픽셀(백만)': +((px(post.rt) + px(gm.rt) + px(wm.rt) + c.width * c.height) / 1e6).toFixed(2) }));
     go.textContent = '다 쟀습니다'; still(params); return;
@@ -99,8 +107,8 @@ async function start() {
   const fixed = params.view !== null || params.time !== null || params.train !== null || params.cam !== null;
   const walker = new Walker(view, renderer.domElement, () => ui.wake()), sound = new Sound(), ui = new Ui(flow, quality, sound, { start: () => { walker.enabled = true; walker.lock(); flow.playing = true; }, quality: setQuality });
   walker.onStep = (speed) => sound.step(speed); for (const e of ['keydown', 'mousedown', 'click']) addEventListener(e, () => sound.unlock());
-  if (fixed) walker.enabled = true; else { ui.welcome(); go.disabled = false; go.textContent = '걷기 시작'; }
-  w.__state = () => ({ minutes: flow.minutes, playing: flow.playing, x: view.pos.x, y: view.pos.y, z: view.pos.z, inside: door.inside, door: door.open, yaw: view.yaw, clock, quality, scale: dynamic.scale, sound: sound.state });
+  if (fixed) walker.enabled = true; opened(!fixed);
+  w.__state = () => ({ minutes: flow.minutes, playing: flow.playing, x: view.pos.x, y: view.pos.y, z: view.pos.z, inside: door.inside, door: door.open, yaw: view.yaw, pitch: view.pitch, clock, quality, scale: dynamic.scale, sound: sound.state });
   let clock = params.clock ?? 0, last = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now(), real = (now - last) / 1000, dt = Math.min(real, 0.1); last = now; if (!fixed && !document.hidden) dynamic.tick(real); clock += dt; U.uTime.value = clock;
@@ -108,4 +116,4 @@ async function start() {
     traffic.update(clock, params.train === null ? null : trainParamToZ(params.train)); draw(dt);
   });
 }
-start().catch((e) => { console.error(e); go.textContent = '이 브라우저에서는 열 수 없습니다'; document.getElementById('start')!.hidden = false; });
+start().catch(failed);

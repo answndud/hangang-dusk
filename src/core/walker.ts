@@ -3,6 +3,10 @@ import { floorAt, resolve } from '../world/colliders';
 import { EYE } from '../world/layout';
 import type { Viewpoint } from './viewpoint';
 
+/** 마우스를 잡은 뒤 움직임을 버리는 시간(ms), 16ms 동안 받아들이는 가장 큰 움직임(픽셀) */
+const SETTLE = 150, MOST = 120;
+const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+
 export class Walker {
   enabled = false;
   /** 발이 땅에 닿을 때마다 불린다. speed는 m/s */
@@ -10,10 +14,21 @@ export class Walker {
   private keys = new Set<string>(); private vx = 0; private vz = 0; private phase = 0; private sway = 0; private drag = false;
   constructor(private view: Viewpoint, private el: HTMLElement, private onLock: (on: boolean) => void) {
     addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey) this.keys.add(e.code); }); addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
-    document.addEventListener('pointerlockchange', () => this.onLock(this.locked));
-    document.addEventListener('mousemove', (e) => { if (!this.enabled || !(this.locked || this.drag)) return; const k = 0.0019; this.view.yaw -= Math.max(-120, Math.min(120, e.movementX)) * k; this.view.pitch = Math.max(-1.35, Math.min(1.4, this.view.pitch - Math.max(-120, Math.min(120, e.movementY)) * k)); });
+    // 마우스를 잡는 순간 브라우저가 커서를 옮긴 만큼의 큰 값이 한 번 들어온다. 잡힌 직후의 움직임은 버린다
+    document.addEventListener('pointerlockchange', () => { this.heldAt = this.locked ? performance.now() : Infinity; if (this.locked) this.drag = false; this.onLock(this.locked); });
+    document.addEventListener('mousemove', (e) => {
+      const now = performance.now(), gap = Math.min(48, now - this.movedAt); this.movedAt = now;
+      if (!this.enabled || !(this.locked ? now - this.heldAt > SETTLE : this.drag)) return;
+      const most = MOST * Math.max(1, gap / 16); this.turn(-clamp(e.movementX, most) * 0.0019, -clamp(e.movementY, most) * 0.0019);
+    });
     el.addEventListener('mousedown', () => { if (this.enabled && !this.locked) { this.drag = true; this.lock(); } }); addEventListener('mouseup', () => (this.drag = false));
+    // 손가락으로는 장면을 잡고 끌듯이 돌려 본다
+    let id = -1, px = 0, py = 0; const finger = (e: TouchEvent) => [...e.changedTouches].find((t) => t.identifier === id);
+    el.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; id = t.identifier; px = t.clientX; py = t.clientY; onLock(false); }, { passive: true });
+    el.addEventListener('touchmove', (e) => { const t = finger(e); if (!t || !this.enabled) return; e.preventDefault(); this.turn((t.clientX - px) * 0.0036, (t.clientY - py) * 0.0036); px = t.clientX; py = t.clientY; }, { passive: false });
   }
+  private heldAt = Infinity; private movedAt = 0;
+  private turn(yaw: number, pitch: number) { const v = this.view; v.yaw += yaw; v.pitch = Math.max(-1.35, Math.min(1.4, v.pitch + pitch)); }
   get locked() { return document.pointerLockElement === this.el; }
   /** 마우스를 화면에 붙잡는다. 브라우저가 거절하면 누른 채 끌어서 볼 수 있다. */
   lock() { try { const r = this.el.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* 끌어서 보기로 대신한다 */ } }

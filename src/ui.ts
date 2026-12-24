@@ -14,9 +14,8 @@ export class Ui {
     const snd = [...document.querySelectorAll<HTMLButtonElement>('#sound button')], heard = () => snd.forEach((b) => b.setAttribute('aria-pressed', String(sound.on[b.dataset.s as Track]))); heard();
     snd.forEach((b) => b.addEventListener('click', () => { const t = b.dataset.s as Track; sound.set(t, !sound.on[t]); heard(); this.wake(); b.blur(); }));
     addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.code !== 'KeyM' || !this.start.hidden) return; sound.toggleAll(); heard(); this.wake(); });
-    document.getElementById('go')!.addEventListener('click', () => { this.start.hidden = true; on.start(); this.wake(); });
+    document.getElementById('go')!.addEventListener('click', () => { if (this.start.dataset.state !== 'ready') return; this.start.hidden = true; on.start(); this.wake(); });
   }
-  welcome() { this.start.hidden = false; }
   wake() { this.idle = 0; }
   update(dt: number) {
     this.idle += dt; const show = this.start.hidden && (this.idle < 3 || document.activeElement === this.range && this.idle < 6); this.bar.classList.toggle('on', show);
