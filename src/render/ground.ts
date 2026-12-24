@@ -91,7 +91,7 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
       float lvl=pool+low+(n3.r-.5)*.07+(n2.a-.5)*.06, water=smoothstep(.545-px*.35,.575+px*.35,lvl), damp=smoothstep(.30,.56,lvl);
       // 마른 자리: 밝고 윤기 없음. 젖은 자리: 색이 짙어지고 하늘을 비춘다.
       float dry=smoothstep(.56,.40,n2.b*.55+n1.r*.45+(pool-.30)*.9+(n3.a-.5)*.10)*(1.-damp);
-      alb*=mix(mix(.74,1.35,dry),.42,damp); film=clamp(film*(1.-dry*.92)+damp*.6,0.,1.); micro=mix(micro,.3,dry);
+      alb*=mix(mix(.62,1.12,dry),.36,damp); film=clamp(film*(1.-dry*.80)+damp*.6,0.,1.); micro=mix(micro,.3,dry);
       vec4 a0,a1; vec2 u1=(p-${v4(G1)}.xy)/${v4(G1)}.zw; vec2 u0=(p-${v4(G0)}.xy)/${v4(G0)}.zw;
       a0=texture2D(tA0,u0); a1=texture2D(tA1,u0);
       float in1=smoothstep(0.,.04,min(min(u1.x,1.-u1.x),min(u1.y,1.-u1.y))); if(in1>0.){ a0=mix(a0,texture2D(tB0,u1),in1); a1=mix(a1,texture2D(tB1,u1),in1); }
@@ -103,7 +103,8 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
       vec2 rip=(n3.rg-.5)*.0035*water; 
       vec3 refl=mirrorBlur(vP,V,s*.55+rip,sig,ds,j);
       float nv=max(dot(normalize(vec3(-s.x*.5,1.,-s.y*.5)),V),0.), nr=sqrt(nv*nv+sig*sig*1.2), F=.02+.98*fres(nr);
-      float amt=mix(film*film*.42,1.,water); col=mix(col*(1.-F*amt),col*.55*(1.-F),water)+refl*F*amt;
+      float amt=mix(film*film*mix(.33,1.15,smoothstep(1.05,2.1,uExposure)),1.,water); // 어두워질수록 젖은 자리의 반사가 이끈다
+      amt=min(amt,1.);  col=mix(col*(1.-F*amt),col*.55*(1.-F),water)+refl*F*amt;
       gl_FragColor=vec4(haze(col,ds),ds);
     }`,
   }));

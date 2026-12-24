@@ -40,10 +40,21 @@ export async function signTexture(): Promise<THREE.CanvasTexture> {
   const HUE = [8, 28, 46, 96, 150, 190, 212, 262, 330, 2, 36, 172], NAME = ['바삭칩', '강바람', '노을콘', '초록콩', '별사탕', '파도링', '달빛칩', '보라감', '딸기맛', '매운맛', '치즈볼', '김부각'];
   for (let i = 0; i < 12; i++) {
     const H = HUE[i];
-    on(`pack${i}`, `hsl(${H} 58% 44%)`, (w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#0004'); g.addColorStop(0.25, '#fff4'); g.addColorStop(0.6, '#0000'); g.addColorStop(1, '#0005'); c.fillStyle = `hsl(${H + 30} 70% 62%)`; c.beginPath(); c.ellipse(w / 2, h * 0.68, 36, 30, 0, 0, 7); c.fill(); t(NAME[i], w / 2, 42, 30, '#fff', FAT, 'center', w - 10); c.fillStyle = `hsl(${H + 20} 60% 34%)`; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(w / 2 - 22 + r() * 44, h * 0.6 + r() * 26, 7, 0, 7); c.fill(); } c.fillStyle = g; c.fillRect(0, 0, w, h); });
-    on(`cup${i}`, i % 3 === 2 ? `hsl(${H} 60% 40%)` : '#f1ece0', (w, h) => { const d = i % 3 === 2; for (let k = 0; k < 2; k++) { const x = k * 170; c.fillStyle = `hsl(${H} 68% ${d ? 30 : 46}%)`; c.fillRect(x, 0, 170, 20); c.fillRect(x, h - 14, 170, 14); c.beginPath(); c.arc(x + 128, 52, 24, 0, 7); c.fill(); t(['얼큰탕면', '맑은국수', '해물라면', '김치라면', '우동한컵', '짜장라면'][i % 6], x + 6, 52, 27, d ? '#ffe9b0' : '#33211a', FAT, 'left', 98); } });
+    // 과자 봉지: 짜임을 넷으로 나누고, 위아래 접착면과 구김을 넣는다
+    const S = 34 + (i * 7) % 20, bg = [`hsl(${H} ${S}% 36%)`, '#e6dfd0', `hsl(${H} ${S}% 24%)`, `hsl(${H} ${S - 8}% 52%)`][i % 4];
+    on(`pack${i}`, bg, (w, h) => {
+      const dark = i % 4 !== 1, ink = dark ? '#f4ecd8' : `hsl(${H} 50% 28%)`;
+      if (i % 4 === 0) { c.fillStyle = '#e9dfc8'; c.beginPath(); c.moveTo(0, h * 0.62); c.quadraticCurveTo(w / 2, h * 0.5, w, h * 0.66); c.lineTo(w, h); c.lineTo(0, h); c.fill(); }
+      if (i % 4 === 1) { c.fillStyle = `hsl(${H} 48% 42%)`; c.fillRect(0, 0, w, 24); c.fillRect(0, h * 0.42, w, h * 0.13); }
+      if (i % 4 === 3) { c.fillStyle = `hsl(${H} 40% 30%)`; c.fillRect(0, 0, w * 0.24, h); }
+      t(NAME[i], i % 4 === 3 ? w * 0.6 : w / 2, i % 4 === 1 ? 42 : 40, 25, ink, FAT, 'center', w * 0.7); c.fillStyle = ink; c.globalAlpha = 0.6; for (let k = 0; k < 2; k++) c.fillRect(w * 0.3, 60 + k * 7, w * (0.45 - k * 0.12), 2.5); c.globalAlpha = 1;
+      for (let k = 0; k < 16; k++) { const x = w * (0.25 + r() * 0.5), y = h * (0.7 + r() * 0.18), a = r() * 3; c.fillStyle = `hsl(${28 + r() * 16} ${45 + r() * 20}% ${38 + r() * 28}%)`; c.beginPath(); c.ellipse(x, y, 9, 5.5, a, 0, 7); c.fill(); c.strokeStyle = '#3a200c55'; c.lineWidth = 1; c.stroke(); }
+      const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#0006'); g.addColorStop(0.22, '#fff3'); g.addColorStop(0.5, '#0001'); g.addColorStop(0.72, '#fff2'); g.addColorStop(1, '#0006'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#ffffff40'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8); c.strokeStyle = '#0003'; c.lineWidth = 1.5; for (let k = 0; k < 7; k++) { const x = r() * w; c.beginPath(); c.moveTo(x, k % 2 ? 8 : h - 8); c.lineTo(x + (r() - 0.5) * 26, k % 2 ? 34 : h - 34); c.stroke(); }
+    });
+    on(`cup${i}`, i % 3 === 2 ? `hsl(${H} 46% 34%)` : '#e9e2d2', (w, h) => { const d = i % 3 === 2; for (let k = 0; k < 2; k++) { const x = k * 170; c.fillStyle = `hsl(${H} 52% ${d ? 24 : 40}%)`; c.fillRect(x, 0, 170, 20); c.fillRect(x, h - 14, 170, 14); c.beginPath(); c.arc(x + 128, 52, 24, 0, 7); c.fill(); t(['얼큰탕면', '맑은국수', '해물라면', '김치라면', '우동한컵', '짜장라면'][i % 6], x + 6, 52, 27, d ? '#ffe9b0' : '#33211a', FAT, 'left', 98); } });
     on(`can${i}`, `hsl(${H} ${40 + (i % 3) * 14}% ${38 + (i % 4) * 9}%)`, (w, h) => { c.fillStyle = '#ffffffcc'; c.fillRect(0, h * 0.3, w, h * 0.34); t(['탄산수', '유자차', '보리차', '커피', '우유', '포도'][i % 6], w * 0.25, h * 0.48, 28, `hsl(${H} 60% 26%)`, KR, 'center'); t(['탄산수', '유자차', '보리차', '커피', '우유', '포도'][i % 6], w * 0.75, h * 0.48, 28, `hsl(${H} 60% 26%)`, KR, 'center'); });
-    on(`box${i}`, `hsl(${H + 14} 46% ${44 + (i % 3) * 10}%)`, (w, h) => { c.fillStyle = `hsl(${H + 14} 50% 26%)`; c.fillRect(0, h - 26, w, 26); t(['초코과자', '쌀과자', '견과', '비스킷'][i % 4], w / 2, 42, 34, '#fff8e6', FAT, 'center'); });
+    on(`box${i}`, i % 3 === 1 ? '#ddd3bf' : `hsl(${H + 14} ${30 + (i % 5) * 6}% ${30 + (i % 4) * 9}%)`, (w, h) => { c.fillStyle = `hsl(${H + 14} 50% 26%)`; c.fillRect(0, h - 26, w, 26); t(['초코과자', '쌀과자', '견과', '비스킷'][i % 4], w / 2, 36, 28, i % 3 === 1 ? '#5a3018' : '#fff8e6', FAT, 'center'); for (let k = 0; k < 5; k++) { c.fillStyle = `hsl(${26 + r() * 14} 50% ${30 + r() * 30}%)`; c.beginPath(); c.arc(w * (0.25 + k * 0.125), h - 34 - r() * 8, 9, 0, 7); c.fill(); } c.fillStyle = '#ffffff30'; c.fillRect(0, 0, w * 0.08, h); });
   }
   // 낡은 티: 옅은 얼룩
   for (let i = 0; i < 1400; i++) { c.fillStyle = `rgba(40,35,30,${r() * 0.05})`; c.beginPath(); c.arc(r() * ATLAS, r() * 960, 2 + r() * 16, 0, 7); c.fill(); }

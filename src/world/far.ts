@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rng } from '../core/rng';
 import { COMMON, SITE_VERT } from '../render/glsl';
+import { TREE_KINDS, treeTexture } from '../render/trees';
 import { U } from '../render/uniforms';
 import { SHORE, WATER_Y } from './layout';
 
@@ -35,10 +36,10 @@ export function createFar(): THREE.Group {
   box(-700, SHORE.farZ + 40, 6400, 70, 5.5, [0, 2, 0.55]); box(-1100, SHORE.farZ + 560, 7000, 900, 9, [0, 2, 0.55]);
   for (let x = -2700; x < 1800; x += 31) box(x + r() * 6, SHORE.farZ + 6, 0.9, 0.9, 13.6, [0.2, 4, 5 + r() * 3], 0, 12.7);
   for (let i = 0; i < 260; i++) box(-2700 + r() * 4500, SHORE.farZ + 5, 0.8, 0.5, 7 + r() * 0.6, [r() < 0.45 ? 0.9 : 0.4, 4, 3.5], 0, 6.4);
-  // 나무 실루엣(6): 서쪽 강변, 북쪽 제방 아래와 위
-  const grove = (x: number, z: number, w: number, h: number, y0 = -0.2) => { const i = [r(), 6, 0.55 + r() * 0.5], c = Math.hypot(x, z) || 1, X = (z / c) * w / 2, Z = (-x / c) * w / 2; quad([[x - X, y0, z - Z], [x + X, y0, z + Z], [x + X, y0 + h, z + Z], [x - X, y0 + h, z - Z]], [-x / c, 0, -z / c], w, h, i); };
-  for (let i = 0; i < 150; i++) { const x = -135 - r() * 1150; grove(x, SHORE.edgeZ - 3 - r() * 55 - (-x - 135) * 0.02, 9 + r() * 9, 5 + r() * 6); }
-  for (let i = 0; i < 120; i++) { const x = -330 + r() * 620; grove(x, -44 - r() * 36, 8 + r() * 8, 6 + r() * 6); } for (let i = 0; i < 70; i++) grove(-420 + r() * 800, -104 - r() * 8, 9 + r() * 9, 6 + r() * 5, 5.2); for (let i = 0; i < 60; i++) grove(66 + r() * 300, -40 + r() * 54, 9 + r() * 8, 6 + r() * 6);
+  // 나무(가지 그림을 붙인 판): 서쪽 강변, 북쪽 제방 아래와 위. 뒤에서 앞으로 그리도록 거리순으로 놓는다
+  const trees: number[][] = [], grove = (x: number, z: number, h: number, y0 = -0.1) => trees.push([x, z, h * (0.85 + r() * 0.3), h, y0, Math.floor(r() * TREE_KINDS), 0.7 + r() * 0.6, r() < 0.5 ? 1 : -1]);
+  for (let i = 0; i < 210; i++) { const x = -135 - r() ** 1.3 * 1150; grove(x, SHORE.edgeZ - 4 - r() * 50 - (-x - 135) * 0.02, 6 + r() * 7); }
+  for (let i = 0; i < 105; i++) grove(-330 + r() * 620, -48 - r() * 34, 6.5 + r() * 6); for (let i = 0; i < 110; i++) grove(-420 + r() * 800, -103 - r() * 14, 7 + r() * 6, 5.2); for (let i = 0; i < 55; i++) grove(66 + r() * 300, -40 + r() * 54, 7 + r() * 6);
   for (let x = -900; x < 700; x += 100) { quad([[x, -0.2, -84], [x + 100, -0.2, -84], [x + 100, 5.4, -100], [x, 5.4, -100]], [0, 0.94, 0.33], 100, 17, [0.2, 7, 1]); quad([[x, 5.4, -100], [x + 100, 5.4, -100], [x + 100, 5.4, -400], [x, 5.4, -400]], [0, 1, 0], 100, 300, [0.2, 7, 0.8]); }
   for (let x = -260; x < 260; x += 26) { box(x, -101, 0.14, 0.14, 11.4, [0, 2, 0.5], 0, 5.2); box(x, -100.6, 0.7, 0.4, 11.5, [0.2, 4, 7], 0, 11.3); }
   // 영동대교: 약 1.05km 서쪽. 낮은 거더교
@@ -54,11 +55,8 @@ export function createFar(): THREE.Group {
       if(k==3){ c=E*vec3(.05,.062,.09)*vI.z; gl_FragColor=vec4(mix(uHaze,c,exp(-d*.00013)),d); return; }
       if(k==4){ vec3 l=vI.x>.8?vec3(1.,.10,.05):vI.x>.35?vec3(1.,.93,.80):vec3(1.,.80,.50); gl_FragColor=vec4(l*vI.z*max(uGlow[4],.02),d); return; }
       if(k==5){ gl_FragColor=vec4(vec3(1.,.07,.04)*vI.z*uGlow[4],d); return; }
-      if(k==6){ // 잎 진 나무 무리
-        float s=vI.x*37.; vec2 q=vUv2; float n=texture2D(uCloudTex,q*vec2(.045,.05)+s).r, m=texture2D(uCloudTex,q*vec2(.31,.23)+s*2.).a, w=max(fwidth(q.x),fwidth(q.y));
-        float cr=smoothstep(0.,2.2,q.y)*(n*1.5+.05)-q.y*.045+(m-.5)*.75*smoothstep(1.2,.1,w); if(cr<.40) discard; c=E*vec3(.026,.026,.032)*vI.z*(.7+.6*m); gl_FragColor=vec4(haze(c,d),d); return; }
-      if(k==7){ c=E*vec3(.050,.052,.034)*vI.z*(.6+.8*texture2D(uCloudTex,vP.xz*.09).a); gl_FragColor=vec4(haze(c,d),d); return; }
-      c=E*vec3(.022,.032,.052)*vI.z;
+      if(k==7){ c=E*mix(vec3(.085,.075,.046),vec3(.052,.060,.034),texture2D(uCloudTex,vP.xz*.013).r)*vI.z*(.45+.7*texture2D(uCloudTex,vP.xz*.09).a+.4*texture2D(uCloudTex,vP.xz*.43).a); gl_FragColor=vec4(haze(c,d),d); return; }
+      c=E*vec3(.018,.030,.058)*vI.z;
       if(k<2){
         bool ap=k==0; vec2 cell=ap?vec2(3.4,2.85):vec2(2.1,3.7), q=vUv2/cell, id=floor(q), f=fract(q), w=fwidth(q); float s=vI.x*97.;
         float h=hash12(id+s), fl=hash12(vec2(id.y,s)), bl=hash12(vec2(floor(id.x/4.),s+3.));
@@ -69,7 +67,20 @@ export function createFar(): THREE.Group {
         c*=mix(1.,.72,win); c+=skyRough(reflect(-V/d,n),.2)*win*(ap?.02:.05);
         c+=wc*win*mix(frac*.8,on,fade)*(.12+1.1*pow(hash12(id+s*2.),2.2))*(ap?.62:.75)*mix(1.,.62,smoothstep(1.2,2.2,uExposure));
       }
-      gl_FragColor=vec4(haze(c,d*.8),d); }` }));
+      gl_FragColor=vec4(haze(c,d*.45),d); }` }));
   m.frustumCulled = false;
-  const grp = new THREE.Group(); grp.add(m); return grp;
+  const grp = new THREE.Group(); grp.add(m, treeCards(trees)); return grp;
+}
+
+/** 눈높이에서 늘 정면으로 보이는 판. 반투명으로 섞어 잔가지가 뭉치거나 깜빡이지 않게 한다 */
+function treeCards(list: number[][]): THREE.Mesh {
+  list.sort((a, b) => Math.hypot(b[0], b[1]) - Math.hypot(a[0], a[1])); const pos: number[] = [], off: number[] = [], uv: number[] = [], shade: number[] = [], idx: number[] = [];
+  list.forEach(([x, z, w, h, y0, k, sh, flip], i) => { for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(x, y0 + v * h, z); off.push((u - 0.5) * w * flip); uv.push(((k % 4) + 0.004 + u * 0.992) / 4, (1 - (k >> 2) + 0.004 + v * 0.992) / 2); shade.push(sh); } const b = i * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('off', new THREE.Float32BufferAttribute(off, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new THREE.Float32BufferAttribute(shade, 1)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'trees', side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { ...U, tTree: { value: treeTexture() } },
+    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: `${SITE_VERT} attribute float off, shade; varying vec3 vP; varying vec2 vT; varying float vS; void main(){ vec3 p=position; vec2 e=normalize(p.xz-(uSiteInv*vec4(cameraPosition,1.)).xz+1e-4); p.xz+=vec2(-e.y,e.x)*off; vec4 w=modelMatrix*vec4(p,1.); vP=(uSiteInv*w).xyz; vT=uv; vS=shade; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `${COMMON} varying vec3 vP; varying vec2 vT; varying float vS; uniform sampler2D tTree; void main(){ vec4 t=texture2D(tTree,vT); float a=clamp(t.r*1.35,0.,1.); if(a<.01) discard; float d=length(uCam-vP);
+      vec3 E=uBase[1]*.45+uBase[2]*.2+uBase[0]*.12, c=E*vec3(.060,.054,.050)*vS*(.4+1.1*t.g/max(t.r,.05)); gl_FragColor=vec4(haze(c,d),a); }` }));
+  m.frustumCulled = false; m.renderOrder = 1; return m;
 }

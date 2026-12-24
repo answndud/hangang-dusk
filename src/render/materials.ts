@@ -44,9 +44,16 @@ void main(){
     vec3 nm=texture2D(tN,uv).xyz*2.-1.; nm.xy*=uBump*smoothstep(140.,20.,dist);
     N=normalize(T*inv*nm.x+B*inv*nm.y+N0*max(nm.z,.2));
   #endif
-  vec4 g1=texture2D(uCloudTex, vec2(vP.x+vP.z, vP.y)*.043), g2=texture2D(uCloudTex, vec2((vP.x+vP.z)*.31+g1.r*.05, vP.y*.043)), g3=texture2D(uCloudTex, vec2(vP.x-vP.z,vP.y*1.3)*.17);
-  float streak=smoothstep(.42,.70,g2.b)*(1.-abs(N0.y)); // 빗물이 흘러내린 자국
-  alb *= 1.-uGrime*(streak*.30+smoothstep(.40,.64,g1.b)*.34+smoothstep(.5,.66,g3.b)*.16);
+  #ifdef RIBS
+    // 골판: 22cm마다 좁게 솟은 골. 옆면에서만 휘고, 멀어지면 평평하게 되돌린다
+    { vec3 t=normalize(vec3(N0.z,0.,-N0.x)+vec3(1e-5,0.,0.)); float q=dot(vP,t)/.22, f=abs(fract(q)-.5)*.22, fw=fwidth(q)*.22, k=smoothstep(.10,.02,fw)*(1.-abs(N0.y));
+      float side=smoothstep(.030-fw,.034,f)*(1.-smoothstep(.046,.052+fw,f)); N=normalize(N+t*sign(fract(q)-.5)*side*.85*k); alb*=1.-.16*k*(1.-smoothstep(.050,.062+fw,f))*smoothstep(.04,.052,f); }
+  #endif
+  vec4 g1=texture2D(uCloudTex, vec2(vP.x+vP.z, vP.y)*.043), g3=texture2D(uCloudTex, vec2(vP.x-vP.z,vP.y*1.3)*.17);
+  // 빗물이 흘러내린 자국: 가늘고 드문 세로줄이 군데군데 모인다. 구름처럼 뭉게뭉게한 얼룩은 콘크리트에 없다
+  float hu=vP.x+vP.z, st1=texture2D(uCloudTex,vec2(hu*.083,vP.y*.009)).a, st2=texture2D(uCloudTex,vec2(hu*.023+.37,vP.y*.017)).r;
+  float streak=smoothstep(.50,.66,st1)*smoothstep(.40,.60,st2)*(1.-abs(N0.y));
+  alb *= 1.-uGrime*(streak*.42+smoothstep(.42,.70,g1.b)*.15+smoothstep(.45,.70,g3.b)*.12);
   float wet = clamp(N0.y,0.,1.)*.8 + streak*uGrime*.4; alb*=1.-wet*.35; 
   #ifdef TURN
     rough=mix(rough,.42,wet); alb*=1.-wet*.25;
@@ -58,7 +65,7 @@ void main(){
     vec2 fw=vec2(vUv2.x/1.22, (vP.y+2.)/1.8), fd=abs(fract(fw)-.5), fww=fwidth(fw)+1e-4;
     float seam=max(1.-smoothstep(0.,.012+fww.x,.5-fd.x),1.-smoothstep(0.,.010+fww.y,.5-fd.y))*smoothstep(220.,40.,dist);
     float hole=(1.-smoothstep(.03,.045,length((fract(fw*2.)-.5)*vec2(.61,.9))))*smoothstep(60.,15.,dist);
-    float pv=hash12(floor(fw)+7.); alb*=(1.-.28*seam)*(1.-.5*hole)*(.9+.2*pv);
+    float pv=hash12(floor(fw)+7.); alb*=(1.-.28*seam)*(1.-.5*hole)*(.84+.32*pv);
     alb*=mix(vec3(.55,.55,.5),vec3(1.),smoothstep(-1.6,1.4+.8*(g1.r-.5),vP.y)); // 물가의 젖은 띠
   #endif
   vec3 E=irradiance(clamp(vB0,0.,1.),clamp(vB1,0.,1.)); // 얇은 면 가장자리에서 보간값이 범위를 벗어나는 것을 막는다
@@ -81,11 +88,12 @@ void main(){
   gl_FragColor=vec4(haze(c,dist),dist);
 }`;
 
-interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; double?: boolean }
+interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; ribs?: boolean; double?: boolean }
 const DEFS: Partial<Record<MatKey, Def>> = {
   steel: { map: 'floor', avg: 0x565654, scale: 0.45, bump: 0.25, rough: 0.48, roughMap: [0, 0.25], metal: 0.1, grime: 0.3, detail: 0.4 },
   conc: { map: 'wall', avg: 0x8d8570, scale: 0.4, bump: 0.8, rough: 0.8, roughMap: [0, 0.3], grime: 0.6, detail: 0.8, formwork: true },
   floor: { map: 'floor', avg: 0x565654, scale: 0.5, bump: 0.5, rough: 0.6, roughMap: [0, 0.3], grime: 0.4, detail: 0.8 },
+  panel: { map: 'floor', avg: 0x565654, scale: 0.6, bump: 0.12, rough: 0.46, roughMap: [0, 0.2], grime: 0.4, detail: 0.25, ribs: true },
   paint: { map: 'floor', avg: 0x565654, scale: 0.6, bump: 0.12, rough: 0.42, roughMap: [0, 0.2], grime: 0.14, detail: 0.15 },
   metal: { rough: 0.42, metal: 0.45, grime: 0.3 },
   inox: { map: 'floor', avg: 0x565654, scale: 0.8, bump: 0.08, rough: 0.28, roughMap: [0, 0.2], metal: 0.85, grime: 0.1, detail: 0.15 },
@@ -112,6 +120,7 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   if (d.map) { defines.MAPPED = 1; u.tD.value = load(d.map + '_d', true); u.tN.value = load(d.map + '_n', false); u.tR.value = load(d.map + '_r', false); }
   if (d.formwork) defines.FORMWORK = 1;
   if (d.turn) defines.TURN = 1;
+  if (d.ribs) defines.RIBS = 1;
   if (d.matte) defines.MATTE = 1;
   if (d.sway) defines.SWAY = 1;
   if (d.sign) { defines.SIGN = 1; u.tD.value = signTex; }

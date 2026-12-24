@@ -26,7 +26,8 @@ function shell(g: Geo, W: number, D: number, h: number) {
   const win = [[0.45, 1.25], [1.35, 2.15], [2.25, 3.05], [3.15, 3.95]], a = 4.42, b = 5.42;
   g.box(w, a - y0, 0.14, 0, (a + y0) / 2, D - 0.07, { seg: 0.7 }); g.box(w, h - b, 0.14, 0, (h + b) / 2, D - 0.07, { seg: 0.7 });
   let x = -W; for (const [p, q] of [...win, [W, W]]) { g.box(p - x, b - a, 0.14, (p + x) / 2, (a + b) / 2, D - 0.07, { seg: 0.7 }); x = q; }
-  g.box(0.14, h - y0, d, -W + 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(0.14, h - y0, d, W - 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(w, h - y0, 0.14, 0, (h + y0) / 2, -D + 0.07, { seg: 0.7 }); g.box(w, 0.12, d, 0, h - 0.2, 0, { seg: 0.9 });
+  g.use('panel', PANEL); // 옆벽과 뒷벽은 골판
+  g.box(0.14, h - y0, d, -W + 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(0.14, h - y0, d, W - 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(w, h - y0, 0.14, 0, (h + y0) / 2, -D + 0.07, { seg: 0.7 }); g.use('paint', PANEL); g.box(w, 0.12, d, 0, h - 0.2, 0, { seg: 0.9 }); g.use('panel', PANEL);
   g.box(0.16, 2.9, d, -W + 0.08, 1.6, 0, { seg: 0.6 }, 'b'); g.box(0.16, 2.9, d, W - 0.08, 1.6, 0, { seg: 0.6 }, 'b'); g.box(w, 2.9, 0.16, 0, 1.6, -D + 0.08, { seg: 0.6 }, 'b');
   g.use('paint', WHITE); g.box(w, 0.1, d, 0, 3.02, 0, { seg: 0.7 }); // 천장
   // 2층 창: 블라인드 뒤로 희미한 방
@@ -50,7 +51,8 @@ function shelf(g: Geo, r: () => number, x0: number, x1: number, z: number, dir: 
     for (let x = x0 + step * 0.6; x < x1 - step * 0.4; x += step) {
       if (left-- <= 0) { id = Math.floor(r() * 12); left = 2 + Math.floor(r() * 4); } if (r() < 0.05) continue; // 빈자리
       const zf = z + dir * (dep - 0.05 - r() * 0.03), yy = F + y + 0.013;
-      if (kind === 'pack') { const hh = 0.2 + (id % 3) * 0.02; g.sign(`pack${id}`, 0.15, hh, x, yy + hh / 2, zf, 0, 0, dir > 0 ? (r() - 0.5) * 0.2 : Math.PI); g.use('paint', rgb(0xb08a5a)); g.box(0.13, hh * 0.86, dep * 0.6, x, yy + hh * 0.43, zf - dir * dep * 0.34, {}, dir > 0 ? 'bs' : 'bn'); }
+      if (kind === 'pack') { // 봉지는 크기가 제각각이고 조금씩 삐뚤고, 더러 앞으로 기운다
+        const wd = [0.15, 0.13, 0.165, 0.14][id % 4], hh = wd * [1.4, 1.62, 1.3, 1.5][id % 4], tw = (r() - 0.5) * 0.36, back = r() < 0.12 ? 0.12 : 0, z1 = zf - dir * back; g.sign(`pack${id}`, wd, hh, x + (r() - 0.5) * 0.014, yy + hh / 2, z1, 0, 0, dir > 0 ? tw : Math.PI + tw); g.use('paint', rgb(0x8f7a5c)); g.box(wd * 0.86, hh * 0.86, (dep - back) * 0.6, x, yy + hh * 0.43, z1 - dir * (dep - back) * 0.36, {}, dir > 0 ? 'bs' : 'bn'); }
       else if (kind === 'box') { const hh = 0.12 + (k % 2) * 0.05; g.sign(`box${id}`, 0.135, hh, x, yy + hh / 2, zf, 0, 0, dir > 0 ? 0 : Math.PI); g.use('paint', rgb(0x8a6a4a)); g.box(0.133, hh, dep * 0.7, x, yy + hh / 2, zf - dir * dep * 0.352, {}, dir > 0 ? 'bs' : 'bn'); }
       else if (kind === 'cup') { g.signCyl(`cup${id}`, 0.041, 0.053, 0.105, x, yy, zf - dir * 0.02, 9, r() * 0.7 + 1.2); g.use('paint', WHITE); g.cyl(0.056, 0.054, 0.008, x, yy + 0.105, zf - dir * 0.02, 9); }
       else { const hh = 0.13 + (id % 3) * 0.045; g.signCyl(`can${id}`, 0.031, 0.031, hh, x, yy, zf, 8, r() * 6); g.use('paint', id % 2 ? WHITE : rgb(0x3a6a8a)); if (id % 3) g.cyl(0.026, 0.012, 0.05, x, yy + hh, zf, 8); else g.cyl(0.031, 0.028, 0.01, x, yy + hh, zf, 8); }
