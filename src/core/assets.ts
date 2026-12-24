@@ -28,6 +28,8 @@ async function picture(name: string): Promise<HTMLImageElement> { const i = new 
 
 const keep = <T>(p: Promise<T>) => { p.catch(() => {}); return p; }; // 기다리는 쪽이 나중에 실패를 본다
 const names = (dir: string) => [...URLS.keys()].filter((k) => k.startsWith(dir + '/'));
-export const baked = { light: keep(twice('bake/light', () => unzipped('bake/light'))), clerk: keep(twice('bake/clerk', () => unzipped('bake/clerk'))) };
+/** 한 번만 꺼내 쓴다. 꺼낸 뒤에는 여기서 붙잡고 있지 않아 다 쓴 원본이 메모리에 남지 않는다 */
+const baked = new Map(['bake/light', 'bake/clerk'].map((n) => [n, keep(twice(n, () => unzipped(n)))]));
+export const takeBaked = (n: 'light' | 'clerk') => { const p = baked.get(`bake/${n}`); if (!p) throw new Error(`이미 꺼낸 파일: ${n}`); baked.delete(`bake/${n}`); return p; };
 export const fonts = new Map(names('font').map((n) => [n.slice(5), keep(twice(n, () => bytes(n)))]));
 export const pictures = new Map(names('tex').map((n) => [n.slice(4), keep(twice(n, () => picture(n)))]));

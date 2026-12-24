@@ -90,7 +90,7 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], zone: 
         vec2 e=min(fq,1.-fq)*vec2(.2,.1); float d=min(e.x,e.y), jn=aaLine(d,.0028+.0014*n2.a,px)*clamp(.006/px+.25,0.,1.); float bevel=(1.-smoothstep(.003,.009,d))*fine*fine; // 멀어지면 블록 하나하나의 높낮이를 지운다
         vec3 cr=mix(vec3(.118,.058,.046),vec3(.150,.082,.062),h.x), cg=mix(vec3(.088,.085,.086),vec3(.135,.128,.124),h.x); if(h3>.93) red=1.-red;
         alb=mix(cg,cr,red)*(.72+.5*h.y*h.y+.12*h3); vec3 t=texture2D(tFd,p*1.1+h*.7).rgb/.095; alb*=mix(vec3(1.),t,.85)*(.72+.56*n1.g);
-        float sunk=smoothstep(.62,.72,n2.g+(h.x-.5)*.08); low=sunk*.10+((h.y-.5)*.035+jn*.10)*fine;
+        float sunk=smoothstep(.62,.72,n2.g+(h.x-.5)*.08); low=sunk*.05+((h.y-.5)*.012+jn*.030)*fine; // 블록마다 크게 다르면 물가가 벽돌 모양 계단이 된다
         vec2 dir=step(e.yx,e.xy).yx*sign(.5-fq)*vec2(1.); vec2 bs=(e.x<e.y?vec2(sign(.5-fq.x),0.):vec2(0.,sign(.5-fq.y)));
         slope=((h-.5)*.030*fine+bs*bevel*.35+(texture2D(tFn,p*1.1+h*.7).xy*2.-1.)*.28)*near; micro=.105+.05*h3; film=.30+.75*smoothstep(.35,.66,n2.b*.5+n1.r*.5)+.14*(h3-.5);
         vec3 moss=vec3(.030,.040,.018); alb=mix(alb,mix(vec3(.030,.027,.026),moss,smoothstep(.45,.6,n2.r)),jn*.9);
@@ -117,13 +117,15 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], zone: 
       float curb=in0?aaLine(abs(zn.r+.05),.05,px)*step(p.y,12.6)*(1.-zb):0.; if(curb>0.){ alb=mix(alb,vec3(.120,.118,.115)*(.7+.6*n3.a),curb); low=mix(low,-.12,curb); film=mix(film,.45,curb); }
       // 젖은 잔디: 짙은 풀색과 마른 잎, 밟혀서 드러난 흙
       float grass=p.y>12.6?0.:clamp((gd-(in0?0.:0.)+(n3.b-.5)*.07)/max(px*1.3,.03)+.5,0.,1.);
-      if(grass>0.){ float bare=smoothstep(.60,.72,n2.g*.6+n1.b*.4), dryg=smoothstep(.36,.66,n2.b*.55+n1.a*.45); vec3 gc=mix(vec3(.042,.063,.018),vec3(.108,.092,.038),dryg)*(.42+1.15*n3.a)*(.75+.5*n3.r); gc=mix(gc,vec3(.046,.034,.023)*(.7+.6*n3.a),bare*.65); alb=mix(alb,gc,grass); film=mix(film,.06+.2*bare,grass); low=mix(low,-.42+bare*.1,grass); slope=mix(slope,(n3.gb-.5)*.55*near,grass); micro=mix(micro,.3,grass); }
+      if(grass>0.){ float bare=smoothstep(.60,.72,n2.g*.6+n1.b*.4), dryg=smoothstep(.36,.66,n2.b*.55+n1.a*.45); vec3 gc=mix(vec3(.040,.064,.017),vec3(.100,.090,.036),dryg)*(.42+1.15*n3.a)*(.75+.5*n3.r);
+        // 잎결: 방향이 조금씩 다른 가는 줄무늬 두 겹. 멀어지면 평균 밝기로 돌아간다
+        float a0=(n2.a-.5)*3.5; vec2 q0=mat2(cos(a0),-sin(a0),sin(a0),cos(a0))*p, q1=vec2(q0.x*.6-q0.y*.8,q0.x*.8+q0.y*.6); float bl=texture2D(uCloudTex,q0*vec2(9.,1.6)).a*texture2D(uCloudTex,q1*vec2(7.,1.3)+.4).b*4.; gc*=mix(1.,.35+.75*bl*bl,clamp(.030/px,0.,1.)*.75); gc=mix(gc,vec3(.046,.034,.023)*(.7+.6*n3.a),bare*.65); alb=mix(alb,gc,grass); film=mix(film,.06+.2*bare,grass); low=mix(low,-.42+bare*.1,grass); slope=mix(slope,(n3.gb-.5)*.55*near,grass); micro=mix(micro,.3,grass); }
       // 맨홀 뚜껑 셋
       for(int i=0;i<3;i++){ vec2 mc=i==0?vec2(-9.6,9.9):i==1?vec2(-30.2,2.2):vec2(-49.,15.2); vec2 q=p-mc; float r=length(q); if(r<.40){ vec2 k=fract(q/.06)-.5; float tread=(1.-smoothstep(.16,.26,min(abs(k.x+k.y),abs(k.x-k.y))))*fine; float ring=aaLine(abs(r-.335),.008,px), rim=smoothstep(.375,.385,r); alb=mix(vec3(.060,.056,.054)*(.7+.6*n3.g),vec3(.10,.097,.092),rim)*(1.-.8*ring); low=.02*(1.-tread)-.04; slope=k*.25*fine*(1.-rim); micro=.14; film=.7; } }
       // 젖어 달라붙은 버들잎
       if(ds<30.){ float lf=smoothstep(.46,.66,n2.g*.6+n1.a*.4+exp(-abs(p.y-13.)*1.6)*.16+exp(-abs(p.y-18.6)*3.)*.2+(in0?.17*smoothstep(1.3,.0,abs(zn.r+.2))*step(p.y,12.)+.12*grass:0.)); for(int i=0;i<2;i++){ vec2 q=p*(i==0?7.:4.7)+float(i)*17.3, id=floor(q); vec2 h=hash22(id+31.*float(i)); float a=h.x*6.28; vec2 c=(fract(q)-.5-(h.yx-.5)*.45)*mat2(cos(a),-sin(a),sin(a),cos(a)); float L=length(c*vec2(1.,5.5)+vec2(0.,sin(c.x*5.)*.4)); float on=step(hash12(id+77.),lf*.34); float m=on*clamp((.38-L)/(px*9.)+.5,0.,1.)*clamp(.03/px,0.,1.); alb=mix(alb,mix(vec3(.19,.125,.030),vec3(.095,.052,.022),hash12(id+5.))*(.7+.6*abs(c.y*9.)),m); low-=m*.05; slope=mix(slope,vec2(.04)*c,m); film=mix(film,.55,m); } }
       // 물 높이: 천천히 변하는 웅덩이 지도 + 가장자리를 흩트리는 잔 얼룩 + 꺼진 블록
-      float lvl=pool+low+(n3.r-.5)*.07+(n2.a-.5)*.06, water=smoothstep(.545-px*.35,.575+px*.35,lvl), damp=smoothstep(.30,.56,lvl);
+      float lvl=pool+low+(n3.r-.5)*.07+(n2.a-.5)*.06, edge=clamp(fwidth(lvl)*.9,.018,.16), water=smoothstep(.56-edge,.56+edge,lvl), damp=smoothstep(.30,.56,lvl);
       // 마른 자리: 밝고 윤기 없음. 젖은 자리: 색이 짙어지고 하늘을 비춘다.
       float dry=smoothstep(.56,.40,n2.b*.55+n1.r*.45+(pool-.30)*.9+(n3.a-.5)*.10)*(1.-damp);
       alb*=mix(mix(.62,1.12,dry),.36,damp); film=clamp(film*(1.-dry*.80)+damp*.6,0.,1.); micro=mix(micro,.3,dry);
@@ -138,7 +140,7 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], zone: 
       vec2 rip=(n3.rg-.5)*.0035*water; 
       vec3 refl=mirrorBlur(vP,V,s*.55+rip,sig,ds,j);
       float nv=max(dot(normalize(vec3(-s.x*.5,1.,-s.y*.5)),V),0.), nr=sqrt(nv*nv+sig*sig*1.2), F=.02+.98*fres(nr);
-      float amt=mix(film*film*mix(.33,1.15,smoothstep(1.05,2.1,uExposure)),1.,water); // 어두워질수록 젖은 자리의 반사가 이끈다
+      float amt=mix(film*film*mix(.33,1.15,smoothstep(16.,43.,uMinutes)),1.,water); // 어두워질수록 젖은 자리의 반사가 이끈다
       amt=min(amt,1.);  col=mix(col*(1.-F*amt),col*.55*(1.-F),water)+refl*F*amt;
       gl_FragColor=vec4(haze(col,ds),ds);
     }`,

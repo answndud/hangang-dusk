@@ -4,6 +4,7 @@ import { rng } from '../core/rng';
 import { dynamicMeshes } from '../render/assemble';
 import type { Eye, Sorted } from '../render/batch';
 import { U } from '../render/uniforms';
+import type { Heard } from '../sound/around';
 import { GLOW, Geo, rgb } from './geo';
 import { BRIDGE as B, TRAIN, TRAIN_LEN } from './layout';
 import { type CarKind, carGeo, insideBake, outsideBake } from './train';
@@ -17,7 +18,7 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3
 export class Traffic {
   readonly group = new THREE.Group();
   private cars = new Map<CarKind, THREE.InstancedMesh[]>();
-  private road: THREE.InstancedMesh[] = []; private sorted: Sorted[] = []; private spans: [number, number][] = [];
+  private road: THREE.InstancedMesh[] = []; private sorted: Sorted[] = []; private spans: [number, number, number][] = [];
   private lanes: { x: number; v: number; phase: number; big: boolean }[] = [];
   constructor() {
     for (const k of KINDS) {
@@ -33,8 +34,8 @@ export class Traffic {
   }
   /** fixed를 주면 그 자리에 한 편성만 세운다 */
   update(clock: number, fixed: number | null) {
-    const list: TrainState[] = fixed === null ? trainsAt(clock) : [{ dir: -1, s: fixed, off: B.trackX }], n: Record<CarKind, number> = { head: 0, tail: 0, midA: 0, midB: 0 };
-    S.set(1, 1, 1); this.spans.length = 0; for (const t of list) this.spans.push([t.s - TRAIN_LEN / 2, t.s + TRAIN_LEN / 2]);
+    const list: TrainState[] = fixed === null ? trainsAt(clock) : [{ dir: -1, s: fixed, off: B.trackX, id: 0 }], n: Record<CarKind, number> = { head: 0, tail: 0, midA: 0, midB: 0 };
+    S.set(1, 1, 1); this.spans.length = 0; for (const t of list) this.spans.push([t.s - TRAIN_LEN / 2, t.s + TRAIN_LEN / 2, t.id]);
     list.forEach((t, i) => {
       FORMATION(t.dir).forEach((k, c) => {
         const s = t.s - TRAIN_LEN / 2 + (c + 0.5) * TRAIN.carLen, a = trackAt(s - 6.9, t.off), b = trackAt(s + 6.9, t.off), h = Math.atan2(b.x - a.x, b.z - a.z);
@@ -51,6 +52,10 @@ export class Traffic {
       P.set(a.x, B.roadY + 0.02, a.z); Q.setFromEuler(E.set(0, a.heading * -1 + (l.v > 0 ? 0 : Math.PI), 0)); S.set(l.big ? 1.3 : 1, l.big ? 2.0 : 1, l.big ? 2.2 : 1); M.compose(P, Q, S); for (const m of this.road) m.setMatrixAt(i, M);
     });
     for (const m of this.road) m.instanceMatrix.needsUpdate = true;
+  }
+  /** x, z(현장 좌표)에서 들리는 편성들 */
+  heard(x: number, z: number): Heard[] {
+    return this.spans.map(([from, to, id]) => { const dz = Math.max(from - z, 0, z - to); return { id, from, to, dist: Math.hypot(x - B.x, B.railY, dz) }; }).filter((t) => t.dist < 420);
   }
   /** 눈에서 가장 가까운 편성까지의 거리로 전동차의 세부를 고르고, 화면에 없으면 그리지 않는다 */
   look(eye: Eye) {

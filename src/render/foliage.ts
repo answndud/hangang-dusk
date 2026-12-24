@@ -42,9 +42,9 @@ function plantMesh(l: Leaves, list: Plant[], cols: [string, string], maps: THREE
     fragmentShader: FRAG })); m.name = name; return m;
 }
 /** 카메라 앞쪽을 따라다니는 잔디. 자리는 격자에 고정되어 걸어도 미끄러지지 않는다 */
-const SPAN = 15, STEP = 0.185;
+const SPAN = 20, STEP = 0.19;
 function grassMesh(maps: THREE.DataTexture[], zone: THREE.Texture): THREE.Mesh {
-  const l = new Leaves(), r = rng(77); for (let i = 0; i < 6; i++) { const a = r() * 6.283, b = r() * 6.283, q = r() * 0.085, h = 0.6 + r() * 0.6, out = 0.35 + r() * 0.55, c = Math.cos(a), s = Math.sin(a), hue = r(); l.strip((v) => V(Math.cos(b) * q + c * out * v * v * 0.075, h * 0.085 * v * (1 - 0.18 * v), Math.sin(b) * q + s * out * v * v * 0.075), V(-s, 0, c), (v) => 0.0032 * (1.08 - v), 2, V(c * 0.3, 0.9, s * 0.3), (v) => [0.3 + 0.8 * v, hue, 0.006 * v * v]); }
+  const l = new Leaves(), r = rng(77); for (let i = 0; i < 8; i++) { const a = r() * 6.283, b = r() * 6.283, q = r() * 0.1, h = 0.6 + r() * 0.6, out = 0.35 + r() * 0.55, c = Math.cos(a), s = Math.sin(a), hue = r(); l.strip((v) => V(Math.cos(b) * q + c * out * v * v * 0.075, h * 0.105 * v * (1 - 0.18 * v), Math.sin(b) * q + s * out * v * v * 0.075), V(-s, 0, c), (v) => 0.0032 * (1.08 - v), 2, V(c * 0.3, 0.9, s * 0.3), (v) => [0.3 + 0.8 * v, hue, 0.006 * v * v]); }
   const n = Math.floor(SPAN / STEP), at = new Float32Array(n * n * 2); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { at[(j * n + i) * 2] = (i + r()) * STEP; at[(j * n + i) * 2 + 1] = (j + r()) * STEP; }
   const g = l.geometry(); g.setAttribute('iAt', new THREE.InstancedBufferAttribute(at, 2)); g.instanceCount = n * n;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'grass', side: THREE.DoubleSide, uniforms: { ...U, tA0: { value: maps[0] }, tA1: { value: maps[1] }, tZone: { value: zone }, uMid: { value: new THREE.Vector2() } },
@@ -52,7 +52,8 @@ function grassMesh(maps: THREE.DataTexture[], zone: THREE.Texture): THREE.Mesh {
       void main(){ vec2 lo=uMid-${n3(n * STEP / 2)}, q=lo+mod(iAt-lo,${n3(n * STEP)}); vec4 z=(texture2D(tZone,(q-vec2(${n3(ZONES.x0)},${n3(ZONES.z0)}))/vec2(${n3(ZONES.x1 - ZONES.x0)},${n3(ZONES.z1 - ZONES.z0)}))-.5)*4.;
         vec4 n1=texture2D(uCloudTex,q*.031), n2=texture2D(uCloudTex,q*.21+.3); float bare=smoothstep(.60,.72,n2.g*.6+n1.b*.4), h=hash12(floor(iAt*97.)+3.), d=length(q-uCam.xz), k=smoothstep(.02,.16,z.r)*(1.-bare)*smoothstep(${n3(SPAN * 0.5)},${n3(SPAN * 0.3)},length(q-uMid))*(.65+.7*h)*step(length(q-uMid),${n3(SPAN * 0.5)});
         ${[...MATS, ...TENTS].map(([x, z, a]) => `{ vec2 m=q-vec2(${n3(x)},${n3(z)}); m=vec2(m.x*${n3(Math.cos(a))}-m.y*${n3(Math.sin(a))},m.x*${n3(Math.sin(a))}+m.y*${n3(Math.cos(a))}); if(abs(m.x)<1.02&&abs(m.y)<.78) k=0.; }`).join('')} if(k<.05){ gl_Position=vec4(2.,2.,2.,1.); return; }
-        float a=h*6.283, c=cos(a), s=sin(a); vec3 p=position; p.xz=mat2(c,-s,s,c)*p.xz; p*=vec3(1.,k*(.8+.5*n2.b),1.); p.xz*=1.+.25*min(d*.2,1.); p.xz+=q+color3.b*vec2(sin(uTime*1.7+q.x*2.),cos(uTime*1.3+q.y*2.));
+        float a=h*6.283, c=cos(a), s=sin(a); vec3 p=position; p.xz=mat2(c,-s,s,c)*p.xz; p*=vec3(1.,k*(.8+.5*n2.b),1.); p.xz*=1.+.9*smoothstep(1.5,9.,d); // 멀수록 넓혀서 드문드문해 보이지 않게 한다
+        p.xz+=q+color3.b*vec2(sin(uTime*1.7+q.x*2.),cos(uTime*1.3+q.y*2.));
         float dry=smoothstep(.36,.66,n2.b*.55+n1.a*.45); vP=p; vE=floorLight(q,vS); vK=mix(mix(vec3(.030,.062,.014),vec3(.066,.090,.022),color3.g),mix(vec3(.105,.085,.032),vec3(.150,.122,.055),color3.g),dry*.75+step(.86,color3.g)*.25)*color3.r; vK+=vec3(.02)*step(.8,color3.r)*h; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.); }`,
     fragmentShader: FRAG })); m.frustumCulled = false; m.name = 'grass'; return m;
 }

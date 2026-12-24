@@ -35,5 +35,14 @@ await p.close(); const r = await open('?view=6&time=15&quality=low', 320, 180), 
   (async () => { // 화질 세 단계가 모두 그려지는지
     const p = await open('?view=5&time=30&quality=low', 320, 180); for (const q of ['medium', 'high', 'low']) { await p.evaluate((v) => document.querySelector(`#quality [data-q=${v}]`).click(), q); await p.waitForTimeout(2500); const s = await st(p); ok(`화질 ${q}`, s.quality === q); } await p.close();
   })(),
+  (async () => { // 주소 값 검사, 막대와 걷기가 방향키를 나눠 쓰는지, 맥의 Cmd
+    const p = await open('?view=99&time=200&quality=none', 320, 180), a = await st(p);
+    ok('범위를 넘는 시각은 끝값으로 맞춘다', a.minutes === 50, `${a.minutes}분`);
+    ok('없는 시점과 화질은 기본값을 쓴다', Math.hypot(a.x, a.z) < 0.01 && a.quality === 'medium', a.quality);
+    await p.focus('#time'); await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(1200); await p.keyboard.up('ArrowLeft'); const b = await st(p);
+    ok('막대를 잡고 있을 때 방향키는 시각만 바꾼다', b.minutes < 50 && Math.hypot(b.x - a.x, b.z - a.z) < 0.01, `${b.minutes.toFixed(2)}분`);
+    await p.evaluate(() => document.activeElement.blur()); await p.keyboard.down('KeyW'); await p.waitForTimeout(1200); await p.keyboard.down('Meta'); await p.keyboard.up('Meta'); await p.waitForTimeout(1500);
+    const c = await st(p); await p.waitForTimeout(1200); const d = await st(p); ok('Cmd가 끼어들면 누르고 있던 키를 잊는다', Math.hypot(c.x - b.x, c.z - b.z) > 0.05 && Math.hypot(d.x - c.x, d.z - c.z) < 0.02); await p.close();
+  })(),
 ]);
 ok('콘솔 오류와 외부 요청이 없다', errors.length === 0, errors.slice(0, 3).join(' | ')); await browser.close(); await server.close(); process.exit(bad ? 1 : 0);

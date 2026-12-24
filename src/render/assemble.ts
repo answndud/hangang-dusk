@@ -1,8 +1,8 @@
 /** Geo와 구운 빛을 화면에 올릴 메시로 바꾼다. */
 import * as THREE from 'three';
 import head from '../../assets/bake/light.json';
-import { baked } from '../core/assets';
-import { setClerk } from '../world/clerk';
+import { takeBaked } from '../core/assets';
+import { forgetClerk, setClerk } from '../world/clerk';
 import { Geo, type MatKey, type Part } from '../world/geo';
 import { nearGoods } from '../world/goods';
 import { STORE, toStore } from '../world/layout';
@@ -43,7 +43,7 @@ function join(list: { p: Part; x: number; bake?: Bake }[]): { p: Part; bake?: Ba
   const n = out.pos.length / 3, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4); let o = 0; for (const { bake } of list) { a.set(bake![0], o); b.set(bake![1], o); o += bake![0].length; } return { p: out, bake: [a, b] };
 }
 export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8Array[]; look: (eye: Eye, near?: boolean) => void }> {
-  const [clerk, bin] = await Promise.all([baked.clerk, baked.light]);
+  const [clerk, bin] = await Promise.all([takeBaked('clerk'), takeBaked('light')]);
   setClerk(clerk); const chunks = staticChunks(), raw = new Map<string, Uint8Array>(); let o = 0; for (const p of head.parts) { raw.set(p.key, new Uint8Array(bin, o, p.bytes)); o += p.bytes; }
   if (signature(chunks) !== head.signature) console.warn('형태가 바뀐 뒤 빛을 다시 굽지 않았습니다. npm run bake 를 실행하세요.');
   // 어디서나 그리는 것, 매장 가까이에서만 그리는 것, 그 밖에서만 그리는 것을 따로 묶는다
@@ -67,9 +67,11 @@ export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8A
     for (const [k, p] of g.parts) put('near', k, { p, x: 0, bake: bakes.get(k) });
   }
   for (const to of ['all', 'near', 'far'] as const) for (const [k, list] of single[to]) { const { p, bake } = join(list), l = layout(p, BOOST[k] ?? 1, true); add(toBuffer(p, bake, l.index), k, l.cells, 0, 0, to); }
-  /** near: 매장 상품을 자세한 모양으로 그릴지 */
-  const look = (eye: Eye, near = false) => { for (const m of all.all) m.look(eye); for (const m of all.near) if (near) m.look(eye); else m.visible = false; for (const m of all.far) if (near) m.visible = false; else m.look(eye); };
-  return { group, ground: GROUND_KEYS.map((k) => raw.get(k)!), look };
+  forgetClerk(); return { group, ground: GROUND_KEYS.map((k) => raw.get(k)!), look: looker(all) };
+}
+/** near: 매장 상품을 자세한 모양으로 그릴지. 만드는 데 쓴 원본을 붙잡지 않도록 따로 둔다 */
+function looker(all: Record<'all' | 'near' | 'far', Chunked[]>) {
+  return (eye: Eye, near = false) => { for (const m of all.all) m.look(eye); for (const m of all.near) if (near) m.look(eye); else m.visible = false; for (const m of all.far) if (near) m.visible = false; else m.look(eye); };
 }
 const GROUND_KEYS = ['ground0', 'ground1'];
 export const dynamicMeshes = (g: Geo, bake: (nor: number[]) => [Uint8Array, Uint8Array]) => [...g.parts].map(([k, p]) => { const l = layout(p, BOOST[k] ?? 1, false); return new Sorted(new THREE.Mesh(toBuffer(p, UNLIT.has(k) ? undefined : bake(p.nor), l.index), materialOf(k)), l.cells[0]); });

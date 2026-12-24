@@ -7,7 +7,7 @@ import { planting } from './planting';
 import { BENCHES, BOLLARDS, CCTV, GUIDES, LAMPS, LITTER, PARK_SIGN, RACK, WALLS } from './props';
 import { BLOCK_Z, PERGOLA, TOILET, WATER } from './rear';
 import { DECKS, FLOODS, GYM, JANGGI, UNDER_BENCHES } from './under';
-import { TABLES } from './yard';
+import { BINS, TABLES } from './yard';
 import { COURT, GATE, MOON, curve } from './zones';
 
 interface Box { x: number; z: number; hw: number; hd: number; c: number; s: number }
@@ -34,7 +34,7 @@ export function floorAt(x: number, z: number) {
   const [a, b] = toStore(x, z), { z0, z1 } = SHOP.ramp; if (Math.abs(a) < W + 0.25 && b > -D - 0.35 && b < z0) return b < D ? SHOP.floor : 0.17;
   return a > SHOP.door.x0 - 0.1 && a < SHOP.door.x1 + 0.1 && b >= z0 && b < z1 ? 0.17 * (1 - (b - z0) / (z1 - z0)) : 0;
 }
-inStore(W + 0.62, -0.4, 1.3, STORE.d); inStore(-W - 0.42, 0.05, 0.6, 2.4); inStore(-3.05, D + 0.62, 2, 0.75); inStore(3.35, D + 0.5, 1.4, 0.75); inStore(3.33, D + 1.95, 2.1, 0.55); inStore(1.55, D + 1.75, 0.7, 0.65); inStore(-1.32, D + 0.52, 0.65, 0.45); inStore(4.75, 1.9, 0.4, 0.5);
+inStore(W + 0.62, -0.4, 1.3, STORE.d); inStore(-W - 0.42, 0.05, 0.6, 2.4); inStore(-3.05, D + 0.62, 2, 0.75); inStore(3.35, D + 0.5, 1.4, 0.75); inStore(BINS[0], BINS[1], 2.1, 0.55); inStore(1.55, D + 1.75, 0.7, 0.65); inStore(-1.32, D + 0.52, 0.65, 0.45); inStore(4.75, 1.9, 0.4, 0.5);
 TABLES.forEach(([x, z, r]) => box(x, z, 1.85, 1.75, r)); BENCHES.forEach(([x, z, r]) => box(x, z - 0.05, 1.85, 0.6, r)); box(PARK_SIGN[0], PARK_SIGN[1], 2, 0.3, PARK_SIGN[2]); box(RACK.x, RACK.z + 0.35, RACK.n * 0.62 + 1.6, 2.1, RACK.ry); TREES.forEach(([x, z]) => box(x, z, 1.75, 1.75));
 LAMPS.forEach(([x, z]) => circles.push([x, z, 0.15])); circles.push([CCTV[0], CCTV[1], 0.1]); box(-30.5, 18.4, 0.95, 0.35); box(-70, 18.4, 0.95, 0.35);
 for (const s of [-1, 1]) circles.push([BRIDGE.x + s * 8.3, -20, 1.92]);

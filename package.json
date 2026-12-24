@@ -9,15 +9,23 @@
     "preview": "vite preview",
     "bake": "node tools/bake/run.mjs",
     "clerk": "node tools/bake/run.mjs clerk",
-    "capture": "node tools/capture.mjs"
+    "capture": "node tools/capture.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:walls": "node tools/walls.mjs",
+    "test:baked": "node tools/baked.mjs",
+    "test:interact": "node tools/interact.mjs",
+    "check": "npm run build && npm run test:baked && npm run test:walls && npm run test:interact",
+    "format": "prettier --write ."
   },
   "dependencies": {
-    "three": "^0.188.0",
-    "three-mesh-bvh": "^0.10.1"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "playwright": "1.63.0",
+    "prettier": "3.10.2",
+    "three-mesh-bvh": "^0.10.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

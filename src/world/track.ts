@@ -15,7 +15,7 @@ const runInv = (d: number) => (d < DA ? Math.sqrt((2 * d) / A) : TA + (d - DA) /
 export const HERO_S = 95; // 대표 구도의 한가운데
 const T_HERO = runInv(HERO_S - STATION_S);
 
-export interface TrainState { dir: 1 | -1; s: number; off: number }
+export interface TrainState { dir: 1 | -1; s: number; off: number; id: number }
 /** 대표 구도 한가운데를 지나는 시각표. 40~70초 간격, 다섯 번에 한 번은 두 편성이 다리 위에서 엇갈린다. */
 const passes: { t: number; dir: 1 | -1 }[] = [];
 { const r = rng(7); let t = 0; for (let k = 0; k < 800; k++) { passes.push({ t, dir: k % 2 ? 1 : -1 }); t += k % 5 === 2 ? 5 + r() * 9 : 40 + r() * 30; } }
@@ -25,7 +25,7 @@ export function trainsAt(clock: number): TrainState[] {
   for (const p of passes) {
     const d = (c - p.t) * p.dir; // 역에서 멀어지는 방향을 +로 본 경과 시간
     const s = STATION_S + run(d + T_HERO);
-    if (d + T_HERO > -25 && s < SOUTH_S) out.push({ dir: p.dir, s, off: p.dir > 0 ? -BRIDGE.trackX : BRIDGE.trackX }); // 우측통행. 역 안에서 25초 서 있다가 떠난다
+    if (d + T_HERO > -25 && s < SOUTH_S) out.push({ dir: p.dir, s, off: p.dir > 0 ? -BRIDGE.trackX : BRIDGE.trackX, id: p.t }); // 우측통행. 역 안에서 25초 서 있다가 떠난다
     if (p.t > c + 200) break;
   }
   return out.slice(0, 4);

@@ -6,6 +6,8 @@ import { rng } from '../core/rng';
 const WOOD = rgb(0x8a6547), DARK = rgb(0x2c2f34), GALV = rgb(0x9a9ea2);
 /** 테이블 자리: x, z, 방향 */
 export const TABLES: [number, number, number][] = [[-36.6, 5.6, 1.35], [-34.9, 10.6, 1.5], [-38.3, 11.1, 1.12]];
+/** 분리수거함 묶음의 한가운데 (편의점 로컬) */
+export const BINS: [number, number] = [7.15, STORE.d / 2 - 0.1];
 /** 김이 나는 곳 (현장 좌표) */
 export const STEAM: [number, number, number, number][] = [];
 
@@ -14,9 +16,9 @@ export function yard(g: Geo, lights: Light[]) {
   g.at(STORE.x, 0, STORE.z, STORE.rot, () => {
     cooker(g, -3.05, D + 0.62); 
     // 아이스크림 냉동고
-    g.use('paint', rgb(0xd8dcdc)); g.box(1.35, 0.78, 0.66, 3.35, 0.5, D + 0.5, { seg: 0.35 }); g.use('metal', DARK); g.box(1.37, 0.05, 0.68, 3.35, 0.91, D + 0.5); g.box(1.3, 0.1, 0.6, 3.35, 0.06, D + 0.5); g.sign('p1', 0.36, 0.5, 3.0, 0.52, D + 0.835); g.sign('headDrink', 0.75, 0.12, 3.6, 0.6, D + 0.835); g.use('glass', [1, 1, 1]); g.box(1.2, 0.03, 0.56, 3.35, 0.95, D + 0.5);
-    // 분리수거함 네 칸
-    for (let i = 0; i < 4; i++) { const x = 2.55 + i * 0.52, z = D + 1.95; g.use('metal', rgb(0x7b8084)); g.box(0.5, 0.92, 0.5, x, 0.5, z, { seg: 0.35 }); g.use('metal', rgb(0x55595d)); g.box(0.52, 0.05, 0.52, x, 0.98, z); g.use('paint', rgb(0x0c0c0e)); g.cyl(0.12, 0.12, 0.006, x, 1.005, z, 14); g.box(0.3, 0.11, 0.01, x, 0.82, z + 0.252); g.sign(`bin${i}`, 0.34, 0.34, x, 0.5, z + 0.254); }
+    g.use('paint', rgb(0xd8dcdc)); g.box(1.35, 0.78, 0.66, 3.35, 0.5, D + 0.5, { seg: 0.35 }); g.use('metal', DARK); g.box(1.37, 0.05, 0.68, 3.35, 0.91, D + 0.5); g.box(1.3, 0.1, 0.6, 3.35, 0.06, D + 0.5); g.sign('ice', 0.36, 0.5, 3.0, 0.52, D + 0.835); g.sign('iceHead', 0.75, 0.12, 3.6, 0.6, D + 0.835); g.use('glass', [1, 1, 1]); g.box(1.2, 0.03, 0.56, 3.35, 0.95, D + 0.5);
+    // 분리수거함 네 칸: 정면 유리를 가리지 않게 바깥 계단 옆에 둔다
+    for (let i = 0; i < 4; i++) { const x = BINS[0] + (i - 1.5) * 0.52, z = BINS[1]; g.use('metal', rgb(0x7b8084)); g.box(0.5, 0.92, 0.5, x, 0.5, z, { seg: 0.35 }); g.use('metal', rgb(0x55595d)); g.box(0.52, 0.05, 0.52, x, 0.98, z); g.use('paint', rgb(0x0c0c0e)); g.cyl(0.12, 0.12, 0.006, x, 1.005, z, 14); g.box(0.3, 0.11, 0.01, x, 0.82, z + 0.252); g.sign(`bin${i}`, 0.34, 0.34, x, 0.5, z + 0.254); }
     // 세움 메뉴판
     g.at(1.55, 0, D + 1.75, 0.16, () => { for (const s of [1, -1]) { g.at(0, 0, 0, s > 0 ? 0 : Math.PI, () => g.at(0, 0, 0.27, 0, () => { g.use('wood', rgb(0x7a5a40)); g.box(0.66, 0.05, 0.03, 0, 1.12, 0); g.box(0.66, 0.05, 0.03, 0, 0.14, 0); for (const q of [-0.32, 0.32]) g.box(0.045, 1.14, 0.03, q, 0.57, 0); g.sign('menu', 0.6, 0.94, 0, 0.63, 0.004); g.use('paint', rgb(0x24302c)); g.box(0.6, 0.94, 0.012, 0, 0.63, -0.006); }, -0.21)); } });
     // 돗자리 묶음
@@ -62,12 +64,14 @@ function table(g: Geo, x: number, z: number, ry: number, i: number) {
     for (const s of [-1, 1]) { for (const k of [0, 1]) { g.use('wood', tone()); g.box(1.8, 0.04, 0.138, (r() - 0.5) * 0.012, 0.45, s * (0.62 + k * 0.15), { seg: 0.3 }); } g.use('wood', tone()); for (const q of [-0.62, 0.62]) g.strut(v3(q, 0, s * 0.62), v3(q, 0.73, s * 0.22), 0.05, 0.1, 0.05, 0.1, v3(1, 0, 0), { seg: 0.3 }); }
     g.use('wood', tone()); for (const q of [-0.62, 0.62]) { g.box(0.05, 0.1, 1.55, q * 1.08, 0.38, 0, { seg: 0.3 }); g.box(0.05, 0.08, 0.7, q, 0.69, 0, { seg: 0.3 }); }
     g.use('metal', GALV); for (const q of [-0.62, 0.62]) for (const s of [-1, 1]) { g.cyl(0.011, 0.011, 0.006, q, 0.771, s * 0.3, 6); g.cyl(0.011, 0.011, 0.006, q, 0.771, s * 0.02, 6); }
+    if (i === 2) { g.use('metal', DARK); g.cyl(0.03, 0.03, 0.006, 0, 0.771, 0, 14); } else { // 조리기 간판을 가리는 자리에는 파라솔을 꽂지 않고 구멍 마개만 둔다
     // 접은 파라솔: 주름진 천
     g.use('metal', GALV); g.cyl(0.022, 0.022, 2.72, 0, 0, 0, 10, { seg: 0.4 }); g.use('conc', rgb(0x6e6c68)); g.cyl(0.24, 0.2, 0.09, 0, 0, 0, 18, { seg: 0.2 });
     const cloth = [rgb(0x8e3a2c), rgb(0x2c5a5e), rgb(0x8e3a2c)][i], prof = (v: number) => { const y = [[0, 0.085], [0.06, 0.12], [0.2, 0.105], [0.235, 0.088], [0.28, 0.112], [0.5, 0.098], [0.8, 0.06], [1, 0.026]]; let k = 0; while (k < y.length - 2 && v > y[k + 1][0]) k++; const u = (v - y[k][0]) / (y[k + 1][0] - y[k][0]), q = u * u * (3 - 2 * u); return y[k][1] + (y[k + 1][1] - y[k][1]) * q; };
     const C = (u: number, v: number) => { const a = -u * 6.2832, f = 0.5 + 0.5 * Math.cos(a * 8 + v * 2.2 + Math.sin(a * 3) * 0.4), R = prof(v) * (0.62 + 0.38 * f ** 0.6); return v3(Math.cos(a) * R, 1.2 + v * 1.42 - (v < 0.02 ? 0.03 * f : 0), Math.sin(a) * R); };
     g.grid(64, 22, (u, v) => { const p = C(u, v), n = C(u + 0.004, v).sub(C(u - 0.004, v)).cross(C(u, Math.min(1, v + 0.01)).sub(C(u, Math.max(0, v - 0.01)))).normalize(); return [p, n, u * 0.9, v * 1.42]; }, { mat: 'cloth', col: cloth });
     g.use('paint', rgb(0xd8d4c8)); g.cyl(0.094, 0.094, 0.03, 0, 1.52, 0, 14, {}, false); g.use('metal', GALV); g.cyl(0.03, 0.004, 0.08, 0, 2.64, 0, 8);
+    }
     if (i === 2) { // 막 끓인 라면 한 그릇
       const cx = 0.42, cz = 0.16; g.signCyl('cup2', 0.072, 0.092, 0.085, cx, 0.771, cz, 24, 0.6); g.use('paint', rgb(0xf0ebdd)); g.cyl(0.094, 0.094, 0.007, cx, 0.856, cz, 24, {}, false); g.use('paint', rgb(0xa04a1c)); g.cyl(0.087, 0.087, 0.004, cx, 0.84, cz, 24);
       for (let k = 0; k < 26; k++) { const a = r() * 6.3, q = r() * 0.055, b = r() * 6.3; g.use('paint', k % 2 ? rgb(0xe8c477) : rgb(0xd9b062)); g.tube(Array.from({ length: 7 }, (_, j) => { const t = j / 6 - 0.5; return v3(cx + Math.cos(a) * q + Math.cos(b) * t * 0.06 + Math.sin(b) * Math.sin(t * 9) * 0.008, 0.848 + Math.cos(t * 7) * 0.006 * r(), cz + Math.sin(a) * q + Math.sin(b) * t * 0.06 - Math.cos(b) * Math.sin(t * 9) * 0.008); }), 0.0022, 4); }

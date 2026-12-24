@@ -21,6 +21,8 @@ export function setClerk(buf: ArrayBuffer) {
   const read = (n: number, t: number): Mesh => { const m: Mesh = { pos: [], nor: [], uv: [], col: [], idx: [] }; for (let i = 0; i < t; i++) m.idx.push(u32()); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) m.pos.push(u16() * SPAN - (k === 1 ? 0 : 1)); for (let k = 0; k < 3; k++) m.nor.push(u16() / 32767.5 - 1); for (let k = 0; k < 3; k++) m.col.push((u16() / 65535) ** 2); for (let k = 0; k < 2; k++) m.uv.push(d.getUint8(o++) / 255); } return m; };
   const near = read(count[0], count[1]), far = read(count[2], count[3]); twin = { near, far, tag };
 }
+/** 덩어리를 다 만든 뒤 원본을 놓아준다 */
+export function forgetClerk() { twin = null; }
 const made = () => { if (!twin) throw new Error('점원 형태(assets/bake/clerk.bin)를 먼저 불러야 합니다.'); return twin; };
 /** 발이 0, 앞이 +Z, 점원의 왼쪽이 +X. 계산대 윗면은 0.99m */
 export function clerk(g: Geo, near = true) {

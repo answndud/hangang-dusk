@@ -67,7 +67,7 @@ export function createFar(): THREE.Group {
         vec2 e=smoothstep(vec2(.5),vec2(.5)-w*.5-.02,abs(f-.5)/(ap?vec2(.74,.52):vec2(.88,.58))); float win=mix(e.x*e.y,ap?.36:.48,smoothstep(.45,1.1,max(w.x,w.y)));
         vec3 wc=t<.66?vec3(1.,.72,.40):t<.93?vec3(1.,.88,.68):vec3(.80,.90,1.); float fade=smoothstep(1.5,.6,max(w.x,w.y));
         c*=mix(1.,.72,win); c+=skyRough(reflect(-V/d,n),.2)*win*(ap?.02:.05);
-        c+=wc*win*mix(frac*.8,on,fade)*(.12+1.1*pow(hash12(id+s*2.),2.2))*(ap?.62:.75)*mix(1.,.62,smoothstep(1.2,2.2,uExposure));
+        c+=wc*win*mix(frac*.8,on,fade)*(.12+1.1*pow(hash12(id+s*2.),2.2))*(ap?.62:.75)*mix(1.,.62,smoothstep(21.,46.,uMinutes));
       }
       gl_FragColor=vec4(haze(c,d*.45),d); }` }));
   m.frustumCulled = false;

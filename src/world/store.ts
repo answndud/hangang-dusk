@@ -57,8 +57,8 @@ function front(g: Geo, W: number, D: number) {
   g.use('inox', GALV); g.box(d.x1 - d.x0, 0.006, 0.2, mid, F + 0.001, z - 0.04); g.use('floor', rgb(0x3a3c3e)); g.box(1.5, 0.015, 0.62, mid, 0.168, D + 0.18, { seg: 0.5 }, 'b');
   // 문 앞 경사판
   { const { z0, z1 } = SHOP.ramp, a = d.x0 - 0.1, b = d.x1 + 0.1; g.use('floor', rgb(0x6c7074)); g.quad(v3(a, 0.012, z1), v3(b, 0.012, z1), v3(b, 0.166, z0 - 0.02), v3(a, 0.166, z0 - 0.02), { seg: 0.4 }); g.use('metal', GALV); for (const [x, s] of [[a, -1], [b, 1]] as const) { const p = [v3(x, 0, z0 - 0.02), v3(x, 0, z1), v3(x, 0.02, z1), v3(x, 0.174, z0 - 0.02)]; if (s < 0) g.quad(p[0], p[1], p[2], p[3]); else g.quad(p[1], p[0], p[3], p[2]); } for (let i = 1; i < 9; i++) { const t = i / 9; g.at(0, 0.166 * (1 - t) + 0.013 * t, z0 - 0.02 + (z1 - z0 + 0.02) * t, 0, () => g.box(b - a - 0.06, 0.005, 0.012, mid, 0, 0), 0.21); } }
-  // 유리에 붙인 포스터. 안에서 보면 흰 뒷면이다
-  for (const [n, pw, ph, x, y] of [['p0', 0.44, 0.62, -3.95, 1.75], ['p1', 0.4, 0.56, 1.28, 1.75], ['p2', 0.4, 0.56, 3.95, 1.72], ['p3', 0.4, 0.56, 3.5, 1.78]] as const) { g.sign(n, pw, ph, x, F + y, z + 0.012); g.use('paint', rgb(0xcfcac0)); g.box(pw, ph, 0.002, x, F + y, z + 0.009, { seg: 0.3 }, 's'); }
+  // 유리에 붙인 포스터: 안이 들여다보이도록 양 끝에 하나씩만. 안에서 보면 흰 뒷면이다
+  for (const [n, pw, ph, x, y] of [['p0', 0.44, 0.62, -3.95, 1.75], ['p2', 0.4, 0.56, 3.95, 1.75]] as const) { g.sign(n, pw, ph, x, F + y, z + 0.012); g.use('paint', rgb(0xcfcac0)); g.box(pw, ph, 0.002, x, F + y, z + 0.009, { seg: 0.3 }, 's'); }
   // 차양과 간판
   g.use('paint', rgb(0x35393d)); g.box(w + 0.3, 0.09, 1.5, 0, 3.115, D + 0.72, { seg: 0.5 }); g.use('paint', rgb(0x0f6f78)); g.box(w + 0.32, 0.2, 0.04, 0, 3.1, D + 1.48, { seg: 0.8 });
   for (const x of [-4.2, 4.2]) { g.use('metal', DARK); g.strut(v3(x, 4.0, D + 0.02), v3(x, 3.17, D + 1.25), 0.03, 0.03); }

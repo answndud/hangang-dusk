@@ -13,7 +13,11 @@ export class Walker {
   onStep: (speed: number) => void = () => {};
   private keys = new Set<string>(); private vx = 0; private vz = 0; private phase = 0; private sway = 0; private drag = false;
   constructor(private view: Viewpoint, private el: HTMLElement, private onLock: (on: boolean) => void) {
-    addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey) this.keys.add(e.code); }); addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
+    // 맥은 Cmd를 누른 동안 뗀 키를 알려 주지 않으므로 Cmd가 끼어들면 누른 키를 모두 잊는다. 막대를 잡고 있을 때의 방향키는 막대의 것이다
+    const meta = (e: KeyboardEvent) => e.key === 'Meta' || e.metaKey, onBar = (e: KeyboardEvent) => e.target instanceof HTMLInputElement && e.code.startsWith('Arrow');
+    addEventListener('keydown', (e) => { if (meta(e)) this.keys.clear(); else if (!e.ctrlKey && !e.altKey && !onBar(e)) this.keys.add(e.code); });
+    addEventListener('keyup', (e) => { if (meta(e)) this.keys.clear(); else this.keys.delete(e.code); });
+    addEventListener('blur', () => this.keys.clear());
     // 마우스를 잡는 순간 브라우저가 커서를 옮긴 만큼의 큰 값이 한 번 들어온다. 잡힌 직후의 움직임은 버린다
     document.addEventListener('pointerlockchange', () => { this.heldAt = this.locked ? performance.now() : Infinity; if (this.locked) this.drag = false; this.onLock(this.locked); });
     document.addEventListener('mousemove', (e) => {

@@ -4,7 +4,7 @@ const f = (n: number) => (Number.isInteger(n) ? n + '.' : String(n));
 
 export const COMMON = /* glsl */ `
 precision highp float; precision highp int;
-uniform float uTime, uExposure, uWindow, uLite; uniform sampler2D uSky, uCloudTex; uniform vec3 uCloudDark, uCloudLit, uHaze, uBase[8], uCam; uniform float uGlow[8]; uniform vec4 uTrain[4];
+uniform float uTime, uMinutes, uWindow, uLite; uniform sampler2D uSky, uCloudTex; uniform vec3 uCloudDark, uCloudLit, uHaze, uBase[8], uCam; uniform float uGlow[8]; uniform vec4 uTrain[4];
 const vec2 SUN = vec2(${f(SUN_DIR[0])}, ${f(SUN_DIR[1])});
 float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 hash22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
