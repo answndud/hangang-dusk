@@ -19,7 +19,7 @@ const RAYS = +(process.env.RAYS ?? 96), BOUNCES = 2;
 const ONLY = process.env.ONLY?.split(',') ?? null;
 const chunks = staticChunks();
 /** 눈에 덜 띄는 곳은 광선을 줄인다: 잎은 조금만, 북쪽·남쪽 구간과 호안 돌은 절반 */
-const effort = (chunk: string, k: MatKey) => (k === 'leaf' ? 0.06 : chunk === 'north' || chunk === 'south' || k === 'rock' ? 0.4 : chunk === 'store' && k !== 'floor' && k !== 'conc' ? 0.6 : 1);
+const effort = (chunk: string, k: MatKey) => (k === 'leaf' ? 0.06 : chunk === 'north' || chunk === 'south' || k === 'rock' ? 0.4 : chunk === 'store' && k === 'cloth' ? 1.5 : chunk === 'store' && k !== 'floor' && k !== 'conc' ? 0.6 : 1);
 type Job = { kind: 'v'; chunk: number; mat: MatKey; from: number; to: number } | { kind: 'g'; map: number; from: number; to: number };
 
 if (isMainThread) {
@@ -35,7 +35,7 @@ if (isMainThread) {
   GROUND_MAPS.forEach((m, i) => { const [w, h] = mapSize(m); fresh[i] = !reuse(`ground${i}`, 'ground', outG[i]); if (!fresh[i]) return; n += w * h; for (let a = 0; a < w * h; a += 3000) jobs.push({ kind: 'g', map: i, from: a, to: Math.min(w * h, a + 3000) }); });
   console.log(`점 ${n}개, 일감 ${jobs.length}개, 광선 ${RAYS}`);
   const total = jobs.length; let done = 0;
-  await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, () => new Promise<void>((ok, bad) => {
+  await Promise.all(Array.from({ length: Math.min(+(process.env.WORKERS ?? 4), cpus().length) }, () => new Promise<void>((ok, bad) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: {} });
     const next = () => { const j = jobs.pop(); if (j) w.postMessage(j); else { void w.terminate(); ok(); } };
     w.on('message', (m: { ready?: true; job?: Job; data?: Uint8Array }) => {
@@ -82,17 +82,20 @@ function worker() {
   const near = new Map<string, Light[]>();
   const lightsAt = (p: THREE.Vector3) => { const k = `${Math.round(p.x / 10)},${Math.round(p.z / 10)}`; let l = near.get(k); if (!l) { const cx = Math.round(p.x / 10) * 10, cz = Math.round(p.z / 10) * 10; near.set(k, (l = lights.filter((q) => Math.hypot(q.pos.x - cx, q.pos.z - cz) < q.range + 7))); } return l; };
   let seed = 1; const rnd = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const L = new THREE.Vector3(), q = new THREE.Vector3(), T = new THREE.Vector3(), Bt = new THREE.Vector3();
+  let cdf = new Float64Array(64); const L = new THREE.Vector3(), q = new THREE.Vector3(), T = new THREE.Vector3(), Bt = new THREE.Vector3();
   const hitFar = (o: THREE.Vector3, d: THREE.Vector3, far: number) => { ray.origin.copy(o); ray.direction.copy(d); return bvh.raycastFirst(ray, THREE.DoubleSide, 0.002, far); };
 
   /** 점 p(법선 n)에 직접 닿는 인공조명의 E/π를 갈래별로 더한다 */
   const direct = (p: THREE.Vector3, n: THREE.Vector3, w: number, acc: Float64Array, samples: number, pick: boolean) => {
     const ls = lightsAt(p); if (!ls.length) return;
+    // 튕긴 자리에서는 두 개만 고른다. 밝게 닿을 등일수록 자주 골라야 등이 많아도 얼룩지지 않는다
+    let sum = 0; if (pick) { if (cdf.length < ls.length) cdf = new Float64Array(ls.length * 2); for (let i = 0; i < ls.length; i++) { const l = ls[i]; L.copy(l.pos).sub(p); const d2 = L.lengthSq(), d = Math.sqrt(d2), cl = -L.dot(l.dir) / d; if (d < l.range + 4 && cl > 0) sum += (l.power * cl ** l.n * (l.rect ? l.rect[0].length() * l.rect[1].length() : 1) * Math.max(L.dot(n) / d, l.rect ? 0.15 : 0)) / Math.max(d2, 0.6); cdf[i] = sum; } if (sum <= 0) return; }
     const cnt = pick ? Math.min(2, ls.length) : ls.length;
     for (let i = 0; i < cnt; i++) {
-      const l = pick ? ls[Math.floor(rnd() * ls.length)] : ls[i], k = pick ? ls.length / cnt : 1, ns = l.rect ? samples : 1;
+      let j = i, k = 1; if (pick) { const t = rnd() * sum; j = 0; while (j < ls.length - 1 && cdf[j] <= t) j++; k = sum / (cdf[j] - (j ? cdf[j - 1] : 0)) / cnt; }
+      const l = ls[j], ns = l.rect ? samples : 1;
       for (let s = 0; s < ns; s++) {
-        q.copy(l.pos); if (l.rect) q.addScaledVector(l.rect[0], rnd() - 0.5).addScaledVector(l.rect[1], rnd() - 0.5);
+        q.copy(l.pos); if (l.rect) q.addScaledVector(l.rect[0], (s + rnd()) / ns - 0.5).addScaledVector(l.rect[1], rnd() - 0.5);
         L.copy(q).sub(p); const d = L.length(); if (d > l.range || d < 0.03) continue; L.divideScalar(d);
         const cn = L.dot(n), cl = -L.dot(l.dir); if (cn <= 0 || cl <= 0) continue;
         let I = l.power * cl ** l.n; if (l.rect) I *= l.rect[0].length() * l.rect[1].length();
@@ -103,8 +106,8 @@ function worker() {
     }
   };
   const NB = new THREE.Vector3(), N2 = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Vector3();
-  const gather = (p: THREE.Vector3, n: THREE.Vector3, acc: Float64Array, rays: number, thin = false) => {
-    acc.fill(0); direct(p, n, 1, acc, 10, false); if (thin) { NB.copy(n).negate(); direct(p, NB, 0.7, acc, 10, false); } // 얇은 잎은 뒤에서 온 빛도 비친다
+  const gather = (p: THREE.Vector3, n: THREE.Vector3, acc: Float64Array, rays: number, thin = false, fine = 10) => {
+    acc.fill(0); direct(p, n, 1, acc, fine, false); if (thin) { NB.copy(n).negate(); direct(p, NB, 0.7, acc, 10, false); } // 얇은 잎은 뒤에서 온 빛도 비친다
     const m = Math.round(Math.sqrt(rays));
     for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
       O.copy(p); M.copy(n); let w = 1 / (m * m);
@@ -136,7 +139,7 @@ function worker() {
     const out = new Uint8Array((job.to - job.from) * 8); seed = job.from * 7919 + 13;
     if (job.kind === 'v') {
       const c = chunks[job.chunk], p = c.geo.parts.get(job.mat)!, q0 = insetOf(job.chunk, job.mat), rays = Math.max(4, RAYS * effort(c.name, job.mat));
-      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, 0.012); gather(P, Nn, acc, rays, job.mat === 'leaf'); enc(acc, out, (i - job.from) * 8); }
+      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, 0.012); gather(P, Nn, acc, rays, job.mat === 'leaf', c.name === 'store' && job.mat === 'cloth' ? 32 : 10); enc(acc, out, (i - job.from) * 8); }
     } else {
       const m = GROUND_MAPS[job.map], [w] = mapSize(m); Nn.set(0, 1, 0);
       for (let i = job.from; i < job.to; i++) { P.set(m.x0 + ((i % w) + 0.5) * m.cell, 0.006, m.z0 + (Math.floor(i / w) + 0.5) * m.cell); gather(P, Nn, acc, RAYS); enc(acc, out, (i - job.from) * 8); }
