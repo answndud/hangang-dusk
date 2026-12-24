@@ -1,5 +1,6 @@
 /** 청담대교. 원점은 다리 중심선 위, +Z는 강 쪽. */
 import { BRIDGE as B, WATER_Y } from './layout';
+import { trackAt } from './track';
 import { GLOW, Geo, rgb, v3, type Chunk, type Light } from './geo';
 
 const STEEL = rgb(0x7d8288), STEEL_D = rgb(0x5c6167), GALV = rgb(0x8d9196), CONC = rgb(0xa39d95), ROAD = rgb(0x3c3c40), RUSTY = rgb(0x5a4a40);
@@ -64,14 +65,15 @@ function deck(g: Geo, z0: number, z1: number, lights: Light[], rich: boolean) {
     g.use('inox', rgb(0x9a8f86)); for (const s of [-1, 1]) g.box(0.07, 0.15, L, t * B.trackX + s * 0.7175, B.railY - 0.075, zc, { seg: 15 }, 'bns');
     // 전차선: 조가선은 처지고 접촉선은 수평
     g.use('metal', rgb(0x3b3a3a)); g.box(0.025, 0.025, L, t * B.trackX, B.railY + 5.0, zc, {}, 'ns');
-    for (let z = z0; z < z1 - 1; z += 45) for (let i = 0; i < 9; i++) {
+    const wire = Math.min(45, L);
+    for (let z = z0; z < z1 - 1; z += wire) for (let i = 0; i < 9; i++) {
       const y = (u: number) => B.railY + 5.35 + 0.7 * (2 * u - 1) ** 2, u0 = i / 9, u1 = (i + 1) / 9;
-      g.strut(v3(t * B.trackX, y(u0), z + 45 * u0), v3(t * B.trackX, y(u1), z + 45 * u1), 0.022, 0.022);
-      if (i) g.box(0.012, y(u0) - B.railY - 5, 0.012, t * B.trackX, (y(u0) + B.railY + 5) / 2, z + 45 * u0, {}, 'bt');
+      g.strut(v3(t * B.trackX, y(u0), z + wire * u0), v3(t * B.trackX, y(u1), z + wire * u1), 0.022, 0.022);
+      if (i) g.box(0.012, y(u0) - B.railY - 5, 0.012, t * B.trackX, (y(u0) + B.railY + 5) / 2, z + wire * u0, {}, 'bt');
     }
   }
   // 전차선 지지대: 양쪽 기둥과 격자 빔
-  for (let z = z0; z < z1 - 1; z += 45) {
+  for (let z = z0; z < z1 - 1; z += Math.min(45, L)) {
     g.use('metal', GALV);
     for (const s of [-1, 1]) {
       const x = s * (hw - 0.45); g.box(0.22, 6.4, 0.22, x, B.railY + 2.9, z, { seg: 2 }, 'bt');
@@ -161,13 +163,25 @@ function bent(g: Geo, z: number) { // 육지 구간의 둥근 기둥
   g.box(15, 1.9, 2.2, 0, B.railGirderBottomY - 1.0, z, { seg: 1.6 });
 }
 
+/** 자양역: 위층 상판 아래에 달린 긴 상자. 멀리서 띠창만 보인다. */
+function station(g: Geo) {
+  for (const s of [-1, 1]) {
+    g.use('paint', rgb(0x6f7f84)); g.box(0.2, 1.7, 220, s * 6.2, B.railY + 0.5, -310, { seg: 4 }); g.box(0.2, 2.0, 220, s * 6.2, B.railY + 4.7, -310, { seg: 4 });
+    g.glow(GLOW.always, 0.55, rgb(0xfff0d0), () => g.box(0.1, 2.4, 220, s * 6.1, B.railY + 2.55, -310));
+    g.use('metal', rgb(0x3a3d42)); for (let z = -420; z <= -200; z += 5) g.box(0.24, 2.4, 0.18, s * 6.22, B.railY + 2.55, z);
+  }
+}
+
 export function bridgeChunks(): Chunk[] {
   const mk = (name: string, z: number[], bakeAt: number, f: (g: Geo, l: Light[]) => void): Chunk => { const geo = new Geo(), lights: Light[] = []; f(geo, lights); return { name, geo, z, bakeAt, lights }; };
   const zs = Array.from({ length: B.vPierCount }, (_, i) => B.firstPierZ + i * B.span), endV = zs[zs.length - 1] + 45;
   return [
     mk('vspan', zs.slice(0, 3), 1, (g, l) => { deck(g, -45, 45, l, true); vPier(g, l, true); }),
     mk('vspanFar', zs.slice(3), 0, (g, l) => { deck(g, -45, 45, l, false); vPier(g, l, false); }),
-    mk('north', [0], 0, (g, l) => { deck(g, -330, 0, l, false); for (const z of B.landBents) bent(g, z); }),
+    mk('north', [0], 0, (g, l) => {
+      for (let z = -420; z < 0; z += 30) deck(g, z, z + 30, l, false); for (let z = -20; z > -420; z -= 40) bent(g, z); station(g);
+      g.warp((x, z) => trackAt(z, x)); for (const q of l) { const t = trackAt(q.pos.z, q.pos.x); q.pos.x = t.x; q.pos.z = t.z; }
+    }),
     mk('south', [0], 0, (g, l) => { deck(g, endV, B.zSouth, l, false); for (let z = endV + 20; z < B.zSouth; z += 40) bent(g, z); }),
   ];
 }

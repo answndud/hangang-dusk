@@ -104,6 +104,10 @@ export class Geo {
     this.mat = 'glow'; this.col = col; this.seg = 1e9; fn(); this.mat = om; this.col = oc; this.seg = os;
     for (let i = i0; i < p.uv.length; i += 2) { p.uv[i] = group; p.uv[i + 1] = power; }
   }
+  /** 만들어 둔 모든 정점을 옮긴다. f는 새 위치와 회전각(Y축)을 준다. */
+  warp(f: (x: number, z: number) => { x: number; z: number; heading: number }) {
+    for (const p of this.parts.values()) for (let i = 0; i < p.pos.length; i += 3) { const q = f(p.pos[i], p.pos[i + 2]), c = Math.cos(q.heading), s = Math.sin(q.heading), nx = p.nor[i], nz = p.nor[i + 2]; p.pos[i] = q.x; p.pos[i + 2] = q.z; p.nor[i] = nx * c - nz * s; p.nor[i + 2] = nx * s + nz * c; }
+  }
   get vertexCount() { let n = 0; for (const p of this.parts.values()) n += p.pos.length / 3; return n; }
 }
 

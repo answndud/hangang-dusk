@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { params } from './core/params';
-import { dynamicMeshes, loadStatic } from './render/assemble';
+import { loadStatic } from './render/assemble';
 import { createGround, lightMaps } from './render/ground';
 import { Mirror } from './render/mirror';
 import { Post } from './render/post';
@@ -10,8 +10,8 @@ import { U, applyEvening, lutData } from './render/uniforms';
 import { createWater } from './render/water';
 import { evening } from './time/evening';
 import { createFar } from './world/far';
-import { BRIDGE, SITE_ROT, TRAIN_LEN, VIEWS, WATER_Y, trainParamToZ, type View } from './world/layout';
-import { trainBake, trainGeo } from './world/train';
+import { SITE_ROT, VIEWS, WATER_Y, trainParamToZ, type View } from './world/layout';
+import { Traffic } from './world/traffic';
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // 색 변환은 post.ts가 맡는다
@@ -24,9 +24,8 @@ async function start() {
 
   const { group, ground: raw } = await loadStatic(); site.add(group);
   const far = createFar(); site.add(far); scene.add(createSky());
-  const train = new THREE.Group(); train.add(...dynamicMeshes(trainGeo(), trainBake)); site.add(train);
-  const z = trainParamToZ(params.train ?? 0.5); train.position.set(BRIDGE.x + BRIDGE.trackX, 0, z);
-  U.uTrain.value[0].set(z - TRAIN_LEN / 2, z + TRAIN_LEN / 2, train.position.x, 1.5);
+  const traffic = new Traffic(); site.add(traffic.group);
+  const clock = params.clock ?? 0; U.uTime.value = clock; traffic.update(clock, params.train === null ? null : trainParamToZ(params.train));
 
   const gm = new Mirror(0, 0.75, 4), wm = new Mirror(WATER_Y, 0.5, 0), TAPS = 12;
   const ground = createGround(gm, raw.map((r, i) => lightMaps(r, i)), TAPS), water = createWater(wm, waveTexture(), TAPS); site.add(ground, water);

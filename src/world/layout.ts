@@ -32,7 +32,6 @@ export const BRIDGE = {
   pierT: 5.0, // 다리 길이 방향
   legReach: 27, // 교각 중심에서 V자 윗끝까지의 수평 거리
   trackX: 2.1, // 중심선에서 각 선로 중심까지
-  landBents: [-20, -60, -100, -140, -180, -220, -260, -300],
 } as const;
 
 export const TRAIN = { cars: 8, carLen: 20, gap: 0.5, width: 3.12, height: 3.75, floor: 1.1 } as const;

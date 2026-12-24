@@ -14,7 +14,7 @@ export const U = {
   uBase: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
   uGlow: { value: new Float32Array(8).fill(1) },
   uWindow: { value: 0.3 },
-  uTrain: { value: [new THREE.Vector4(-9999, -9998, 0, 0), new THREE.Vector4(-9999, -9998, 0, 0)] },
+  uTrain: { value: Array.from({ length: 4 }, () => new THREE.Vector4(-9999, -9998, 0, 0)) },
   uSiteInv: { value: new THREE.Matrix4().makeRotationY(-SITE_ROT) },
   uCam: { value: new THREE.Vector3() }, // 현장 좌표의 눈 위치 (반사를 그릴 때는 거울 속 눈)
 };

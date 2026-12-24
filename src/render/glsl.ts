@@ -4,7 +4,7 @@ const f = (n: number) => (Number.isInteger(n) ? n + '.' : String(n));
 
 export const COMMON = /* glsl */ `
 precision highp float; precision highp int;
-uniform float uTime, uExposure, uWindow; uniform sampler2D uSky, uCloudTex; uniform vec3 uCloudDark, uCloudLit, uHaze, uBase[8], uCam; uniform float uGlow[8]; uniform vec4 uTrain[2];
+uniform float uTime, uExposure, uWindow; uniform sampler2D uSky, uCloudTex; uniform vec3 uCloudDark, uCloudLit, uHaze, uBase[8], uCam; uniform float uGlow[8]; uniform vec4 uTrain[4];
 const vec2 SUN = vec2(${f(SUN_DIR[0])}, ${f(SUN_DIR[1])});
 float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 hash22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
@@ -32,7 +32,7 @@ float skyVis(vec4 a){ return clamp(dot(a.xyz,a.xyz),0.,1.); }
 /** 전동차 창에서 나오는 빛. 창 띠를 길이가 있는 선광원으로 본다. */
 vec3 trainLight(vec3 p, vec3 n){
   vec3 s=vec3(0.);
-  for(int i=0;i<2;i++){
+  for(int i=0;i<4;i++){
     vec4 t=uTrain[i]; if(t.w<=0.) continue;
     float side = sign(p.x-t.z);
     vec3 q = vec3(t.z+side*1.56, ${f(BRIDGE.railY + 2.4)}, clamp(p.z,t.x,t.y)) - p;

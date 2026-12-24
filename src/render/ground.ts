@@ -64,16 +64,16 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
         // 블록 포장: 20x10cm, 한 줄씩 어긋나게. 구역마다 붉은 갈색과 회색이 바뀐다.
         vec2 zone=floor(p/vec2(4.8,4.8)); float band=step(fract(p.x/9.6),.0834); float red=step(.44,hash12(zone+3.)); red=mix(red,0.,band);
         vec2 q=p/vec2(.2,.1); float row=floor(q.y); q.x+=.5*mod(row,2.); vec2 id=floor(q), fq=fract(q); vec2 h=hash22(id+.5); float h3=hash12(id*1.7+9.);
-        vec2 e=min(fq,1.-fq)*vec2(.2,.1); float d=min(e.x,e.y), jn=aaLine(d,.0028+.0014*n2.a,px)*clamp(.006/px+.25,0.,1.); float bevel=1.-smoothstep(.003,.009,d);
+        vec2 e=min(fq,1.-fq)*vec2(.2,.1); float d=min(e.x,e.y), jn=aaLine(d,.0028+.0014*n2.a,px)*clamp(.006/px+.25,0.,1.); float fine=clamp(.012/px,0.,1.); float bevel=(1.-smoothstep(.003,.009,d))*fine*fine; // 멀어지면 블록 하나하나의 높낮이를 지운다
         vec3 cr=mix(vec3(.118,.058,.046),vec3(.150,.082,.062),h.x), cg=mix(vec3(.088,.085,.086),vec3(.135,.128,.124),h.x); if(h3>.93) red=1.-red;
         alb=mix(cg,cr,red)*(.72+.5*h.y*h.y+.12*h3); vec3 t=texture2D(tFd,p*1.1+h*.7).rgb/.095; alb*=mix(vec3(1.),t,.85)*(.72+.56*n1.g);
-        float sunk=smoothstep(.62,.72,n2.g+(h.x-.5)*.08); low=sunk*.10+(h.y-.5)*.035+jn*.10;
+        float sunk=smoothstep(.62,.72,n2.g+(h.x-.5)*.08); low=sunk*.10+((h.y-.5)*.035+jn*.10)*fine;
         vec2 dir=step(e.yx,e.xy).yx*sign(.5-fq)*vec2(1.); vec2 bs=(e.x<e.y?vec2(sign(.5-fq.x),0.):vec2(0.,sign(.5-fq.y)));
-        slope=((h-.5)*.030+bs*bevel*.35+(texture2D(tFn,p*1.1+h*.7).xy*2.-1.)*.28)*near; micro=.105+.05*h3; film=.30+.75*smoothstep(.35,.66,n2.b*.5+n1.r*.5)+.14*(h3-.5);
+        slope=((h-.5)*.030*fine+bs*bevel*.35+(texture2D(tFn,p*1.1+h*.7).xy*2.-1.)*.28)*near; micro=.105+.05*h3; film=.30+.75*smoothstep(.35,.66,n2.b*.5+n1.r*.5)+.14*(h3-.5);
         vec3 moss=vec3(.030,.040,.018); alb=mix(alb,mix(vec3(.030,.027,.026),moss,smoothstep(.45,.6,n2.r)),jn*.9);
       }
       // 물 높이: 천천히 변하는 웅덩이 지도 + 가장자리를 흩트리는 잔 얼룩 + 꺼진 블록
-      float lvl=pool+low+(n3.r-.5)*.07+(n2.a-.5)*.06, water=smoothstep(.545,.575+px*.25,lvl), damp=smoothstep(.30,.56,lvl);
+      float lvl=pool+low+(n3.r-.5)*.07+(n2.a-.5)*.06, water=smoothstep(.545-px*.35,.575+px*.35,lvl), damp=smoothstep(.30,.56,lvl);
       alb*=mix(.78,.42,damp); film=clamp(film+damp*.55,0.,1.);
       vec4 a0,a1; vec2 u1=(p-${v4(G1)}.xy)/${v4(G1)}.zw; vec2 u0=(p-${v4(G0)}.xy)/${v4(G0)}.zw;
       a0=texture2D(tA0,u0); a1=texture2D(tA1,u0);
@@ -86,7 +86,7 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
       vec2 rip=(n3.rg-.5)*.0035*water; 
       vec3 refl=mirrorBlur(vP,V,s*.55+rip,sig,ds,j);
       float nv=max(dot(normalize(vec3(-s.x*.5,1.,-s.y*.5)),V),0.), nr=sqrt(nv*nv+sig*sig*1.2), F=.02+.98*fres(nr);
-      float amt=mix(film*film*.55,1.,water); col=mix(col*(1.-F*amt),col*.55*(1.-F),water)+refl*F*amt;
+      float amt=mix(film*film*.42,1.,water); col=mix(col*(1.-F*amt),col*.55*(1.-F),water)+refl*F*amt;
       gl_FragColor=vec4(haze(col,ds),ds);
     }`,
   }));
