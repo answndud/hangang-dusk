@@ -4,7 +4,7 @@ import { Viewpoint } from './core/viewpoint';
 import { Walker } from './core/walker';
 import { loadStatic } from './render/assemble';
 import { Eye } from './render/batch';
-import { DynamicScale } from './render/dynamic';
+import { DynamicScale, refreshPeriod } from './render/dynamic';
 import { Foliage } from './render/foliage';
 import { createGround, lightMaps, zoneTexture } from './render/ground';
 import { setSignTexture } from './render/materials';
@@ -60,7 +60,7 @@ async function start() {
     lookStatic(eye, main && portal.near); traffic.look(eye); foliage.look(eye, main); door.look(eye); if (main) { const out = portal.shows(eye.frustum); steam.visible = far.visible = sky.visible = ground.visible = water.visible = out; } else steam.visible = far.visible = sky.visible = true;
   };
   const lookGm = (c: THREE.PerspectiveCamera, h: number) => look(c, h, CUT[1], 0), lookWm = (c: THREE.PerspectiveCamera, h: number) => look(c, h, CUT[2], WATER_Y);
-  const dynamic = new DynamicScale(1 / q.fps, () => resize());
+  let dynamic = new DynamicScale(1 / q.fps, () => resize());
   /** 화면에 내보내는 크기와 장면을 그리는 크기는 따로다. 장면을 조금 작게 그리고 후처리에서 또렷하게 키운다. */
   const resize = () => {
     const dpr = quality === 'low' ? devicePixelRatio * q.out : devicePixelRatio, w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(dpr, q.out)); renderer.setSize(w, h);
@@ -76,7 +76,7 @@ async function start() {
     mark(2, true); foliage.place(view.pos.x, view.pos.z, view.yaw); look(camera, post.rt.height, CUT[0]); renderer.setRenderTarget(post.rt); renderer.render(scene, camera); mark(2, false);
     mark(3, true); post.render(renderer, dt); mark(3, false);
   };
-  let shown = -1; const light = (m: number, step: number) => { if (Math.abs(m - shown) < step) return; shown = m; applyEvening(evening(m, lutData)); };
+  let shown = -1; const light = (m: number, step: number) => { if (m === shown || Math.abs(m - shown) < step) return; shown = m; applyEvening(evening(m, lutData)); };
   /** 매개변수만으로 정해지는 한 장. 렌더링이 느려도 언제나 같은 그림이 나온다. */
   const still = (p: Params) => { const c = p.clock ?? 0; U.uTime.value = c; traffic.update(c, p.train === null ? null : trainParamToZ(p.train)); light(p.time ?? 15, 0); view.set(viewOf(p)); door.set(p.door ?? 0); post.setEffects(p.fx); draw(Infinity); draw(Infinity); };
 
@@ -85,6 +85,7 @@ async function start() {
     renderer.setRenderTarget(post.rt); await renderer.compileAsync(scene, camera); light(params.time ?? 15, 0);
     for (let i = 0; i < 4; i++) { view.yaw = (i * Math.PI) / 2; traffic.update(0, 20 + i * 40); draw(Infinity); await new Promise((ok) => setTimeout(ok)); }
   }
+  if (!params.still && !params.perf) dynamic = new DynamicScale(1 / q.fps, () => resize(), await refreshPeriod());
   still(params); addEventListener('resize', () => { resize(); if (params.still) still(params); });
   const w = window as unknown as { __ready: boolean; __show: (s: string) => void; __state: () => unknown }; w.__show = (s) => { still(parseParams(s)); renderer.getContext().finish(); }; w.__ready = true;
   if (params.still) return;

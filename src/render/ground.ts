@@ -22,13 +22,19 @@ const POOLS: [number, number, number, number, number, number][] = [
 ];
 function poolTexture(): THREE.DataTexture {
   const w = 1480, h = 640, d = new Uint8Array(w * h), n1 = tileFbm(512, 6, 5, 77), n2 = tileFbm(512, 20, 4, 78), at = (n: Float32Array, u: number, v: number) => n[(Math.floor(v * 512) & 511) * 512 + (Math.floor(u * 512) & 511)];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = G0.x0 + ((i + 0.5) / w) * (G0.x1 - G0.x0), z = G0.z0 + ((j + 0.5) / h) * (G0.z1 - G0.z0);
-    const a = at(n1, x / 37, z / 37) - 0.5, b = at(n2, x / 23, z / 23) - 0.5; let v = 0.30 + a * 0.75 + b * 0.35;
-    for (const [px, pz, ra, rb, r, dep] of POOLS) { const dx = x - px, dz = z - pz, u = (dx * Math.cos(r) - dz * Math.sin(r)) / ra, t = (dx * Math.sin(r) + dz * Math.cos(r)) / rb, q = Math.hypot(u, t); if (q < 2.2) v = Math.max(v, dep * (1.05 - q * 0.62) + a * 0.95 + b * 0.75); }
-    if (z > SHORE.bikeZ0 && z < SHORE.bikeZ1) v -= 0.1;
-    d[j * w + i] = Math.max(0, Math.min(255, v * 255));
+  // 웅덩이마다 제 둘레의 칸만 본다. 모든 칸에서 모든 웅덩이를 보면 여는 데 몇 초가 더 걸린다
+  const X = (i: number) => G0.x0 + ((i + 0.5) / w) * (G0.x1 - G0.x0), Z = (j: number) => G0.z0 + ((j + 0.5) / h) * (G0.z1 - G0.z0);
+  const big = (x: number, z: number) => at(n1, x / 37, z / 37) - 0.5, small = (x: number, z: number) => at(n2, x / 23, z / 23) - 0.5, v = new Float64Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) v[j * w + i] = 0.30 + big(X(i), Z(j)) * 0.75 + small(X(i), Z(j)) * 0.35;
+  const range = (c: number, r: number, a: number, b: number, n: number) => [Math.max(0, Math.floor(((c - r - a) / (b - a)) * n) - 1), Math.min(n - 1, Math.ceil(((c + r - a) / (b - a)) * n) + 1)];
+  for (const [px, pz, ra, rb, r, dep] of POOLS) {
+    const c = Math.cos(r), s = Math.sin(r), reach = 2.2 * Math.max(ra, rb), [i0, i1] = range(px, reach, G0.x0, G0.x1, w), [j0, j1] = range(pz, reach, G0.z0, G0.z1, h);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = X(i), z = Z(j), dx = x - px, dz = z - pz, q = Math.hypot((dx * c - dz * s) / ra, (dx * s + dz * c) / rb), k = j * w + i;
+      if (q < 2.2) v[k] = Math.max(v[k], dep * (1.05 - q * 0.62) + big(x, z) * 0.95 + small(x, z) * 0.75);
+    }
   }
+  for (let j = 0; j < h; j++) { const bike = Z(j) > SHORE.bikeZ0 && Z(j) < SHORE.bikeZ1 ? 0.1 : 0; for (let i = 0; i < w; i++) d[j * w + i] = Math.max(0, Math.min(255, (v[j * w + i] - bike) * 255)); }
   const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 /** 바닥 구역까지의 거리 지도 */
