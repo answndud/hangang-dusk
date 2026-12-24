@@ -189,11 +189,11 @@ function plantMesh(l: Leaves, list: Plant[], cols: [string, string], maps: THREE
 }
 /** 카메라 앞쪽을 따라다니는 잔디. 자리는 격자에 고정되어 걸어도 미끄러지지 않는다 */
 const SPAN = 20,
-  STEP = 0.19;
+  STEP = 0.2;
 function grassMesh(maps: THREE.DataTexture[], zone: THREE.Texture): THREE.Mesh {
   const l = new Leaves(),
     r = rng(77);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) {
     const a = r() * 6.283,
       b = r() * 6.283,
       q = r() * 0.1,
