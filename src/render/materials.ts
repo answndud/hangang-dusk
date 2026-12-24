@@ -7,7 +7,7 @@ import type { MatKey } from '../world/geo';
 
 const VERT = /* glsl */ `${SITE_VERT} uniform float uTime;
 attribute vec3 aCol; attribute vec4 bk0, bk1;
-varying vec3 vP, vN, vC; varying vec2 vUv2; varying vec4 vB0, vB1;
+varying vec3 vP, vN; centroid varying vec3 vC; varying vec2 vUv2; centroid varying vec4 vB0, vB1;
 void main(){
   mat4 m = modelMatrix; vec3 position0=position;
   #ifdef SWAY
@@ -20,7 +20,7 @@ void main(){
   gl_Position = projectionMatrix*viewMatrix*w;
 }`;
 const FRAG = /* glsl */ `${COMMON}
-varying vec3 vP, vN, vC; varying vec2 vUv2; varying vec4 vB0, vB1;
+varying vec3 vP, vN; centroid varying vec3 vC; varying vec2 vUv2; centroid varying vec4 vB0, vB1;
 uniform sampler2D tD, tN, tR; uniform vec3 uAvg; uniform float uScale, uBump, uRough, uMetal, uGrime, uDetail; uniform vec2 uRoughMap;
 void main(){
   vec3 N0=normalize(vN); if(!gl_FrontFacing) N0=-N0;
@@ -135,12 +135,12 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
 /** 발광체. uv.x=묶음, uv.y=세기 */
 export const glowMaterial = () => new THREE.ShaderMaterial({
   uniforms: { ...U }, name: 'glow',
-  vertexShader: `${SITE_VERT} attribute vec3 aCol; varying vec3 vC, vP; varying vec2 vG; void main(){ mat4 m=modelMatrix;
+  vertexShader: `${SITE_VERT} attribute vec3 aCol; varying vec3 vP; centroid varying vec3 vC; centroid varying vec2 vG; void main(){ mat4 m=modelMatrix;
     #ifdef USE_INSTANCING
       m=m*instanceMatrix;
     #endif
     vec4 w=m*vec4(position,1.); vC=aCol; vP=(uSiteInv*w).xyz; vG=uv; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `${COMMON} varying vec3 vC, vP; varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=clamp(vC,0.,1.)*(clamp(vG.y,0.,16.)*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
+  fragmentShader: `${COMMON} varying vec3 vP; centroid varying vec3 vC; centroid varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=clamp(vC,0.,1.)*(clamp(vG.y,0.,16.)*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
 });
 /** 유리: 하늘과 주변을 약하게 비추고 안쪽이 보인다 */
 export const glassMaterial = () => new THREE.ShaderMaterial({
