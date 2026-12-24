@@ -24,4 +24,4 @@ for (const v of VIEWS) {
   const p = r.passes.slice(r.passes.length / 2), px = p.reduce((a, q) => a + q.w * q.h, 0), ms = p.reduce((a, q) => a + q.w * q.h * Math.max(1, q.samples), 0);
   rows.push({ 시점: v, 호출: r.calls / 2, 삼각형: Math.round(r.tris / 2), '픽셀(백만)': +(px / 1e6).toFixed(2), '표본(백만)': +(ms / 1e6).toFixed(2), 장면: p.filter((q) => q.tris > 5000).map((q) => `${q.w}x${q.h}x${q.samples || 1} ${Math.round(q.tris / 1000)}k/${q.calls}`).join(' | ') });
 }
-console.table(rows); await browser.close(); await server.close(); process.exit(0);
+console.table(rows.map(({ 장면, ...r }) => r)); for (const r of rows) console.log(r.시점, r.장면); await browser.close(); await server.close(); process.exit(0);

@@ -41,15 +41,21 @@ const upto = (s: Float32Array, min: number) => { let a = 0, b = s.length; while 
 
 /** 이번 그림을 그리는 눈: 위치와 절두체, 1m 앞의 1m가 몇 픽셀인지, 몇 픽셀보다 작으면 빼는지 */
 export class Eye {
-  readonly pos = new THREE.Vector3(); readonly frustum = new THREE.Frustum(); focal = 1000; cut = 1.2; private m = new THREE.Matrix4();
+  readonly pos = new THREE.Vector3(); readonly frustum = new THREE.Frustum(); focal = 1000; cut = 1.2; private flipped = false; private m = new THREE.Matrix4();
   set(cam: THREE.PerspectiveCamera, height: number, cut: number, siteInv: THREE.Matrix4, site: THREE.Matrix4, flip: number | null = null) {
-    this.pos.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(siteInv); this.focal = Math.abs(cam.projectionMatrix.elements[5]) * height * 0.5; this.cut = cut;
+    this.pos.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(siteInv); this.focal = Math.abs(cam.projectionMatrix.elements[5]) * height * 0.5; this.cut = cut; this.flipped = flip !== null;
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(site));
     // 거울 카메라의 비스듬한 가까운 면은 먼 면을 망가뜨린다. 먼 면은 쓰지 않는다.
     this.frustum.planes[4].set(this.frustum.planes[4].normal.set(0, 0, 0), 1); portal.aim(this.pos, flip, flip === null ? 0 : 0.5); return this;
   }
-  /** 화면 안에 있고, 매장 안에서라면 창 너머로 보이는 상자인지 */
-  sees(b: THREE.Box3) { return this.frustum.intersectsBox(b) && (!portal.inside || b.intersectsBox(SHELL) || portal.through(b)); }
+  /**
+   * 화면 안에 있고, 매장 안에서라면 창 너머로 보이는 상자인지. 매장 자체는 창과 상관없이 본다.
+   * 안에서 내다본 바닥은 매장 반대쪽을 비추므로, 거울 그림에서는 매장 속의 것을 뺀다.
+   */
+  sees(b: THREE.Box3) {
+    if (!this.frustum.intersectsBox(b)) return false; if (!portal.inside) return true;
+    return this.flipped ? !SHELL.containsBox(b) && portal.through(b) : b.intersectsBox(SHELL) || portal.through(b);
+  }
   minSize(dist: number) { return (this.cut * Math.max(dist, 0.01)) / this.focal; }
 }
 const B = new THREE.Box3();

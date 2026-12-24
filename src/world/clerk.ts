@@ -30,15 +30,15 @@ export function clerk(g: Geo) {
   const VEST = rgb(0x1f7078), TRIM = rgb(0xe9b23c), SHIRT = rgb(0xd9d6cc), SKIN = rgb(0xdcb297), LIP = rgb(0xa8665a), INK = rgb(0x1c1719), PANTS = rgb(0x2a2c34);
   g.use('cloth', PANTS); for (const s of [-1, 1]) limb(g, [[s * 0.085, 0.86, 0, 0.088], [s * 0.09, 0.5, 0.008, 0.066], [s * 0.095, 0.08, -0.01, 0.05]], 10, 6);
   g.use('paint', INK); for (const s of [-1, 1]) blob(g, s * 0.097, 0.04, 0.04, 0.045, 0.045, 0.12);
-  g.use('cloth', VEST); loft(g, TORSO, 28, 22);
+  g.use('cloth', VEST); loft(g, TORSO, 56, 34);
   // 여밈, 밑단, 이름표, 주머니
   g.use('cloth', TRIM); loft(g, TORSO.slice(1, 6), 2, 16, -0.035, 0.035, 0.004); loft(g, [[0.8, 0, 0.17, 0.12], [0.822, 0, 0.17, 0.12]], 28, 1, -Math.PI, Math.PI, 0.003);
   g.use('paint', rgb(0xf0eee6)); g.at(0.078, 1.27, 0.112, 0.42, () => g.box(0.062, 0.024, 0.005, 0, 0, 0)); g.use('cloth', rgb(0x185a61)); for (const s of [-1, 1]) g.at(s * 0.09, 0.95, 0.103, s * 0.5, () => g.box(0.085, 0.09, 0.008, 0, 0, 0));
   // 소매와 깃, 손은 계산대 위에
   g.use('cloth', SHIRT); for (const s of [-1, 1]) limb(g, [[s * 0.09, 1.395, -0.01, 0.022], [s * 0.135, 1.383, -0.009, 0.046], [s * 0.176, 1.335, -0.006, 0.052], [s * 0.2, 1.25, 0, 0.049], [s * 0.213, 1.15, 0.018, 0.045], [s * 0.208, 1.08, 0.07, 0.043], [s * 0.182, 1.05, 0.16, 0.038], [s * 0.153, 1.036, 0.252, 0.032]], 16, 28);
   for (const s of [-1, 1]) limb(g, [[s * 0.16, 1.0385, 0.232, 0.036], [s * 0.1515, 1.0355, 0.258, 0.0355]], 16, 2); // 소맷부리
-  loft(g, [[1.415, -0.012, 0.075, 0.066], [1.445, -0.01, 0.06, 0.058], [1.468, -0.006, 0.056, 0.056]], 18, 4, -Math.PI, Math.PI, 0.004);
-  g.use('cloth', SKIN); for (const s of [-1, 1]) { limb(g, [[s * 0.152, 1.034, 0.25, 0.024], [s * 0.142, 1.026, 0.3, 0.023]], 10, 3); blob(g, s * 0.135, 1.016, 0.335, 0.034, 0.018, 0.046); for (let i = 0; i < 4; i++) limb(g, [[s * 0.135 + (i - 1.5) * 0.017, 1.018, 0.36, 0.0095], [s * 0.132 + (i - 1.5) * 0.018, 1.012, 0.392, 0.0085], [s * 0.13 + (i - 1.5) * 0.018, 1.004, 0.418 - Math.abs(i - 1.4) * 0.006, 0.007]], 6, 4); }
+  loft(g, [[1.415, -0.012, 0.075, 0.066], [1.445, -0.01, 0.06, 0.058], [1.468, -0.006, 0.056, 0.056]], 56, 8, -Math.PI, Math.PI, 0.004);
+  for (const s of [-1, 1]) hand(g, s, SKIN); g.use('cloth', SKIN);
   limb(g, [[0, 1.42, -0.012, 0.05], [0, 1.47, -0.004, 0.046], [0, 1.54, 0, 0.046]], 14, 4);
   // 머리는 손님이 드나드는 문 쪽으로 조금 돌린다
   g.at(0, 0, 0, 0.5, () => {
@@ -55,6 +55,17 @@ export function clerk(g: Geo) {
     g.use('cloth', VEST); loft(g, [[1.698, -0.004, 0.089, 0.104], [1.72, -0.004, 0.0905, 0.1055], [1.755, -0.006, 0.084, 0.098], [1.785, -0.008, 0.06, 0.07], [1.8, -0.009, 0.026, 0.03], [1.803, -0.009, 0.001, 0.001]], 32, 14); g.use('cloth', TRIM); loft(g, [[1.697, -0.004, 0.0895, 0.1045], [1.707, -0.004, 0.091, 0.106]], 32, 1, -Math.PI, Math.PI, 0.0008); blob(g, 0, 1.804, -0.009, 0.008, 0.004, 0.008, 10);
     g.use('cloth', VEST); for (const k of [1, -1]) g.grid(18, 5, (u, v) => { const a = (k > 0 ? u : 1 - u) * 2.5 - 1.25, r = v * 0.062 * Math.cos(a * 0.92) ** 0.6; return [v3(Math.sin(a) * (0.0895 + r * 0.35), 1.702 + (k > 0 ? 0.0025 : 0) - v * v * 0.012 * Math.cos(a) - Math.abs(Math.sin(a)) * 0.006, -0.004 + Math.cos(a) * 0.1045 + r), v3(0, k, 0.2 * v), u * 0.2, v * 0.06]; }); g.use('paint', TRIM); g.at(0, 1.738, 0.098, 0, () => { for (const y of [-0.006, 0.006]) g.tube(Array.from({ length: 9 }, (_, i) => v3((i - 4) * 0.0055, y + Math.sin(i * 1.57) * 0.003, -0.0007 * (i - 4) ** 2 * 0.2)), 0.002, 5); }, -0.12);
   });
+}
+/** 계산대에 가볍게 얹은 손. 엄지는 안쪽, 손끝은 상판(0.99m)에 닿는다 */
+function hand(g: Geo, s: number, col: [number, number, number]) {
+  const cx = s * 0.138, palm = [[0.25, 1.034, s * 0.013, 0.024, 0.021], [0.285, 1.028, s * 0.008, 0.0255, 0.0185], [0.32, 1.021, s * 0.002, 0.035, 0.0165], [0.35, 1.0165, 0, 0.0395, 0.0142], [0.376, 1.013, 0, 0.0385, 0.0115], [0.39, 1.011, 0, 0.034, 0.0075], [0.396, 1.01, 0, 0.026, 0.0008]];
+  const at = (v: number) => { const f = Math.min(palm.length - 1.001, v * (palm.length - 1)), i = Math.floor(f), t = f - i, k = t * t * (3 - 2 * t) * 0.5 + t * 0.5; return palm[i].map((q, c) => q + (palm[i + 1][c] - q) * k); };
+  const S = (u: number, v: number) => { const [z, y, x, w, h] = at(v), a = u * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), e = 0.78, d = Math.sign(c) * Math.abs(c) ** e; return v3(cx + x + d * w, y + Math.sign(q) * Math.abs(q) ** e * h + (q > 0 ? 0.0022 * Math.cos(d * 9.4 * 1.9) * Math.exp(-(((z - 0.372) / 0.012) ** 2)) : 0), z); }; // 손등 쪽 마디가 살짝 솟는다
+  g.use('cloth', col); g.grid(28, 22, (u, v) => { const c = Math.min(0.99, Math.max(0.01, v)); return [S(u, v), S(u, c + 0.008).sub(S(u, c - 0.008)).cross(S(u + 0.01, c).sub(S(u - 0.01, c))), u * 0.2, v * 0.15]; });
+  const tip = (p: [number, number, number, number][], n: number) => { const [x, y, z, r] = p[p.length - 1], [a, b, c] = p[p.length - 2], d = v3(x - a, y - b, z - c).normalize(); limb(g, [...p, ...[[0.55, 0.84], [0.88, 0.48], [1, 0.04]].map(([k, q]): [number, number, number, number] => [x + d.x * r * k, y + d.y * r * k, z + d.z * r * k, r * q])], 12, n); return v3(x, y + r * 0.82, z + r * 0.15); };
+  const nail = (p: ReturnType<typeof v3>, w: number, yaw: number) => g.at(p.x, p.y, p.z, yaw, () => { g.use('paint', rgb(0xe6bfae)); blob(g, 0, 0, 0, w, 0.0017, w * 1.3, 10); g.use('cloth', col); }, 0.28);
+  for (let i = 0; i < 4; i++) { const k = i - 1.5, x = cx + s * k * 0.0187, L = [0.069, 0.077, 0.071, 0.055][i], r = [0.0089, 0.0092, 0.0088, 0.0077][i], out = s * k * 0.0035, z = 0.372 - Math.abs(k + 0.4) * 0.003; nail(tip([[x, 1.0125, z, r * 1.05], [x + out * 0.4, 1.0135, z + L * 0.32, r], [x + out * 0.7, 1.0095, z + L * 0.62, r * 0.93], [x + out, 1.0, z + L * 0.92, r * 0.8]], 18), r * 0.6, s * k * 0.04); }
+  nail(tip([[cx - s * 0.016, 1.019, 0.298, 0.0145], [cx - s * 0.037, 1.012, 0.325, 0.0125], [cx - s * 0.049, 1.0055, 0.352, 0.0102], [cx - s * 0.052, 1.002, 0.374, 0.0088]], 18), 0.006, 0);
 }
 const G = (x: number, w: number) => Math.exp(-((x / w) ** 2));
 /** 얼굴의 굴곡: 눈두덩, 콧대와 코끝, 광대, 입술, 턱. 앞으로 나온 정도(m) */

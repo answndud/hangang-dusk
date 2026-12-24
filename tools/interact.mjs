@@ -26,8 +26,10 @@ await p.close(); const r = await open('?view=6&time=15&quality=low', 320, 180), 
     const go = async (key, done, max = 40) => { await p.keyboard.down(key); for (let i = 0; i < max; i++) { await p.waitForTimeout(250); const s = await st(p); log.push(s); if (done(s)) break; } await p.keyboard.up(key); await p.waitForTimeout(300); return st(p); };
     const s0 = await st(p); ok('멀리 있으면 자동문이 닫혀 있다', s0.door === 0 && !s0.inside); await go('KeyW', (s) => s.door > 0.02 || s.inside); const s1 = log[log.length - 1]; ok('다가가면 문이 열리기 시작한다', s1.door > 0 && !s1.inside, `열림 ${s1.door.toFixed(2)}`);
     const s2 = await go('KeyW', (s) => s.inside && Math.abs(s.y - 1.83) < 0.01); ok('매장 안으로 들어간다', s2.inside); ok('바닥이 높아진 만큼 눈높이도 오른다', Math.abs(s2.y - 1.83) < 0.02, `눈높이 ${s0.y.toFixed(2)}→${s2.y.toFixed(2)}`);
-    await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); await p.waitForTimeout(3500); const s3 = await st(p); ok('안에서도 문에서 멀어지면 닫힌다', s3.door === 0 && s3.inside, `열림 ${s3.door.toFixed(2)}`);
-    const s4 = await go('KeyS', (s) => !s.inside && s.y < 1.66, 60); ok('다시 밖으로 나온다', !s4.inside && Math.abs(s4.y - 1.65) < 0.02, `눈높이 ${s4.y.toFixed(2)}`); await p.keyboard.down('KeyS'); await p.waitForTimeout(1500); await p.keyboard.up('KeyS'); await p.waitForTimeout(3000); ok('나온 뒤에 문이 닫힌다', (await st(p)).door === 0);
+    // 화면이 느리면 문의 시계도 천천히 가므로, 정해진 시간이 아니라 문이 닫힐 때까지 기다린다
+    const shut = async () => { for (let i = 0; i < 80 && (await st(p)).door > 0; i++) await p.waitForTimeout(250); return st(p); };
+    await go('KeyW', (s) => Math.hypot(s.x - x, s.z - z) > 5.75, 60); const s3 = await shut(); ok('안에서도 문에서 멀어지면 닫힌다', s3.door === 0 && s3.inside, `열림 ${s3.door.toFixed(2)}`);
+    const s4 = await go('KeyS', (s) => !s.inside && s.y < 1.66, 80); ok('다시 밖으로 나온다', !s4.inside && Math.abs(s4.y - 1.65) < 0.02, `눈높이 ${s4.y.toFixed(2)}`); await go('KeyS', (s) => Math.hypot(s.x - x, s.z - z) < 1.2, 40); const s5 = await shut(); ok('나온 뒤에 문이 닫힌다', s5.door === 0 && !s5.inside, `열림 ${s5.door.toFixed(2)}`);
     let jump = 0; for (let i = 1; i < log.length; i++) jump = Math.max(jump, Math.abs(log[i].y - log[i - 1].y)); ok('눈높이가 갑자기 튀지 않는다', jump < 0.17, `0.25초에 가장 크게 ${(jump * 100).toFixed(1)}cm`); await p.close();
   })(),
   (async () => { // 화질 세 단계가 모두 그려지는지
