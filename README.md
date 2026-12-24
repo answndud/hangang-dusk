@@ -2,7 +2,7 @@
 
 11월 중순, 비가 막 그친 저녁의 뚝섬한강공원을 걸어 다니는 실시간 장면이다. 청담대교 위로 불 켜진 7호선 전동차가 양쪽으로 지나가고, 해가 진 뒤 3분부터 50분까지가 약 4분에 걸쳐 흐른다.
 
-![대표 구도, 일몰 15분 뒤](captures/final/view1_time15.jpg)
+![대표 구도, 일몰 15분 뒤](captures/closeup/after/view1_time15.jpg)
 
 ## 실행
 
@@ -73,7 +73,7 @@ npm run dev
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm run bake` | 간접광 다시 굽기. `ONLY=store,yard`로 일부만, `RAYS=16`으로 초안 품질 |
+| `npm run bake` | 간접광 다시 굽기. `ONLY=store,yard`로 일부만, `RAYS=16`으로 초안 품질, `WORKERS=8`로 코어 수에 맞추기 |
 | `npm run capture -- 폴더 "view=1&time=15"` | 고정 시점 캡처 |
 | `node tools/interact.mjs` | 걷기, 충돌, 시간 막대, 화질 전환 확인 |
 | `node tools/motion.mjs` | 전동차의 속도와 간격 검사 |

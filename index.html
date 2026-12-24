@@ -30,6 +30,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffd9a0;outline-offse
 #quality,#sound{display:flex}#quality button,#sound button{opacity:.62;padding:6px 7px}#quality button[aria-pressed=true],#sound button[aria-pressed=true]{opacity:1;font-weight:700}
 #sound button[aria-pressed=false]{text-decoration:line-through}
 @media (max-width:560px){#label{display:none}#bar{flex-wrap:wrap;justify-content:center}}
+@media (max-height:420px){#start{max-height:calc(100vh - 40px);overflow-y:auto}} /* 낮은 창에서도 시작 단추에 닿게 */
 @media (prefers-reduced-motion:reduce){#bar{transition:none}}
 </style>
 </head>

@@ -24,7 +24,7 @@ export function props(g: Geo, lights: Light[]) {
   for (let x = -112; x <= 60; x += 2) { const near = x > -50 && x < 12; g.cyl(0.036, 0.036, 1.13, x, 0, SHORE.railZ, near ? 12 : 8, {}, false); if (near) { g.box(0.16, 0.012, 0.16, x, 0.006, SHORE.railZ, {}, 'b'); g.cyl(0.045, 0.045, 0.05, x, 0.012, SHORE.railZ, 12, {}, false); for (const a of [-0.055, 0.055]) for (const b of [-0.055, 0.055]) g.cyl(0.01, 0.01, 0.018, x + a, 0.012, SHORE.railZ + b, 6); g.cyl(0.036, 0.014, 0.02, x, 1.13, SHORE.railZ, 12); } }
   for (const y of [0.42, 0.76, 1.1]) for (let x = -112; x < 60; x += 6) g.tube([v3(x, y, SHORE.railZ), v3(x + 6, y, SHORE.railZ)], y > 1 ? 0.034 : 0.02, 9);
   // 손잡이 아래에 숨긴 띠 조명. 눈높이에서는 불빛만 보이고 등은 보이지 않는다
-  g.glow(GLOW.park, 1.2, rgb(0xffcf92), () => { for (let x = -112; x < 60; x += 2) g.box(1.7, 0.012, 0.03, x + 1, 1.062, SHORE.railZ - 0.004, {}, 't'); });
+  g.glow(GLOW.park, 0.65, rgb(0xffcf92), () => { for (let x = -112; x < 60; x += 2) g.box(1.7, 0.012, 0.03, x + 1, 1.062, SHORE.railZ - 0.004, {}, 't'); });
   for (let x = -111; x < 60; x += 2) for (const d of [-0.45, 0.45]) lights.push({ basis: 'park', pos: v3(x + d, 1.045, SHORE.railZ - 0.03), dir: v3(0, -1, -0.55).normalize(), power: 0.3, n: 0.8, range: 10 });
   g.sign('rail', 0.62, 0.18, -15, 0.93, SHORE.railZ - 0.045, 0, 0, Math.PI); g.sign('rail', 0.62, 0.18, -57, 0.93, SHORE.railZ - 0.045, 0, 0, Math.PI);
   for (const [i, [x, z]] of LAMPS.entries()) {

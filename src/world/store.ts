@@ -26,7 +26,7 @@ function shell(g: Geo, W: number, D: number, h: number) {
   g.use('paint', PANEL);
   // 2층은 창을 뚫은 외벽: 정면에 창 넷
   const win = [[0.45, 1.25], [1.35, 2.15], [2.25, 3.05], [3.15, 3.95]], a = 4.42, b = 5.42;
-  g.box(w, a - y0, 0.14, 0, (a + y0) / 2, D - 0.07, { seg: 0.4 }); g.box(w, h - b, 0.14, 0, (h + b) / 2, D - 0.07, { seg: 0.4 });
+  g.box(w, a - y0, 0.14, 0, (a + y0) / 2, D - 0.07, { seg: 0.4 }); g.box(w, h - b, 0.14, 0, (h + b) / 2, D - 0.07, { seg: 0.2 });
   let x = -W; for (const [p, q] of [...win, [W, W]]) { g.box(p - x, b - a, 0.14, (p + x) / 2, (a + b) / 2, D - 0.07, { seg: 0.4 }); x = q; }
   g.use('panel', PANEL); // 옆벽과 뒷벽은 골판
   g.box(0.14, h - y0, d, -W + 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(0.14, h - y0, d, W - 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(w, h - y0, 0.14, 0, (h + y0) / 2, -D + 0.07, { seg: 0.7 }); g.use('paint', PANEL); g.box(w, 0.12, d, 0, h - 0.2, 0, { seg: 0.9 }); g.use('panel', PANEL);
@@ -127,10 +127,10 @@ function outside(g: Geo, W: number, D: number, h: number) {
 }
 
 /** 벽을 비추는 갓등 자리: 정면은 로컬 x, 옆벽은 로컬 z */
-const FRONT_LAMPS = [-3.7, -2.9, -1.75, -0.45], SIDE_LAMPS = [1.3, 2.7], LAMP_Y = 6.02, SIDE_Y = 5.62, PENDANTS = [0.85, 2.2, 3.55];
+const FRONT_LAMPS = [-3.7, -2.9, -1.75, -0.45, 1.0], SIDE_LAMPS = [1.3, 2.7], LAMP_Y = 6.02, SIDE_Y = 5.62, PENDANTS = [0.85, 2.2, 3.55];
 type Push = (x: number, y: number, z: number, dir: [number, number, number], power: number, n: number, range: number) => void;
 function upstairsLights(W: number, D: number, push: Push) {
-  for (const x of FRONT_LAMPS) push(x, LAMP_Y - 0.12, D + 0.42, [0, -1, -0.4], 1.5, 1.1, 14);
+  for (const x of FRONT_LAMPS) { const wall = x > 0; push(x, LAMP_Y - 0.12, D + 0.42, [0, -1, wall ? -0.15 : -0.4], wall ? 0.4 : 1.5, wall ? 0.6 : 1.1, 14); } // 창 위는 밝은 벽이라 약하게
   for (const z of SIDE_LAMPS) push(W + 0.42, SIDE_Y - 0.12, z, [-0.4, -1, 0], 1.1, 1.1, 14);
   for (const x of [2.6, 3.7]) push(x, 5.5, D + 0.2, [0, -1, -0.35], 0.5, 0.8, 10); // 간판 아래에 숨긴 등
   for (const x of PENDANTS) push(x, 5.0, D - 1.3, [0, -1, 0], 1.6, 0.4, 8), push(x, 5.3, D - 1.3, [0, 1, 0], 0.7, 0.4, 8);
