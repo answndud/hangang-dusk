@@ -33,6 +33,8 @@ export async function signTexture(): Promise<THREE.CanvasTexture> {
   on('wood', '#6d4d36', (w, h) => { for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(30,15,5,${r() * 0.25})`; c.fillRect(0, r() * h, w, 1 + r() * 3); } });
   on('notice', '#f5f4ee', (w, h) => { c.fillStyle = '#2b4f7a'; c.fillRect(0, 0, w, 42); t('이용 안내', w / 2, 22, 28, '#fff', KR, 'center'); ['자전거는 천천히', '음주 후 물가 출입 금지', '반려견 목줄 필수', '야영 · 취사 금지'].forEach((s, i) => t(`· ${s}`, 16, 70 + i * 36, 24, '#2a2a2a')); });
   on('rail', '#efefe9', (w, h) => { t('난간에 기대지 마세요', w / 2, 40, 38, '#b3261a', KR, 'center'); t('수심이 깊어 위험합니다', w / 2, 88, 30, '#333', KR, 'center'); });
+  on('ramenGuide', '#f6f3ea', (w, h) => { c.fillStyle = '#b8331f'; c.fillRect(0, 0, w, 40); t('라면 끓이는 순서', w / 2, 21, 27, '#fff', KR, 'center'); ['1 용기에 면과 수프 넣기', '2 조리기에 올리고 시작', '3 약 4분 뒤 조심히 꺼내기'].forEach((q, i) => t(q, 14, 66 + i * 38, 25, '#2a2522')); });
+  on('hot', '#f0c22e', (w, h) => { c.fillStyle = '#1a1a1a'; c.beginPath(); c.moveTo(w / 2, 12); c.lineTo(w - 14, 82); c.lineTo(14, 82); c.fill(); t('!', w / 2, 58, 46, '#f0c22e', KR, 'center'); t('뜨거움', w / 2, h - 16, 24, '#1a1a1a', KR, 'center'); });
   on('door', '#0f6f78', (w, h) => { t('자동문', w / 2, 40, 44, '#fff', KR, 'center'); t('24시간 영업', w / 2, 88, 32, '#d9f2ee', KR, 'center'); });
   // 지어낸 상품들
   const HUE = [8, 28, 46, 96, 150, 190, 212, 262, 330, 2, 36, 172], NAME = ['바삭칩', '강바람', '노을콘', '초록콩', '별사탕', '파도링', '달빛칩', '보라감', '딸기맛', '매운맛', '치즈볼', '김부각'];

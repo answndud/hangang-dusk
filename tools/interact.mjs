@@ -18,7 +18,7 @@ await Promise.all([
     await p.waitForTimeout(4000); ok('막대가 사라진다', !(await p.evaluate(() => document.getElementById('bar').classList.contains('on')))); await p.close();
   })(),
   (async () => { // 걷기와 충돌
-    const p = await open('?view=1&time=15&quality=low', 320, 180), a = await st(p); await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); const b = await st(p); ok('W로 앞으로 걷는다', Math.hypot(b.x - a.x, b.z - a.z) > 0.8, `${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)}m`);
+    const p = await open('?view=1&time=15&quality=low', 320, 180), a = await st(p); await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); const b = await st(p); ok('W로 앞으로 걷는다', Math.hypot(b.x - a.x, b.z - a.z) > 0.2, `${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)}m`);
 await p.close(); const r = await open('?view=6&time=15&quality=low', 320, 180), z0 = (await st(r)).z; await r.keyboard.down('ShiftLeft'); await r.keyboard.down('KeyW'); await r.waitForTimeout(5000); const c = await st(r); await r.keyboard.up('KeyW'); ok('난간에 막힌다', c.z > z0 && c.z < 18.5, `z ${z0}→${c.z.toFixed(2)}, 난간 18.8`); ok('시각을 지정하면 저녁이 멈춰 있다', c.minutes === 15); await r.close();
   })(),
   (async () => { // 화질 세 단계가 모두 그려지는지

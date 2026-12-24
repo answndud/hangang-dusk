@@ -14,6 +14,7 @@ const [G0, G1] = GROUND_MAPS;
 const POOLS: [number, number, number, number, number, number][] = [
   [-6.9, 5.8, 3.9, 2.0, -0.87, 1.0], [-2.6, 7.6, 1.5, 0.7, -1.2, 0.72], [-8.2, 1.2, 1.5, 0.6, -0.5, 0.72], [-4.0, 1.9, 0.9, 0.45, -0.9, 0.7], [-3.9, 5.0, 0.8, 0.35, -0.6, 0.66],
   [-13.8, 4.6, 2.4, 0.8, -0.5, 0.76], [-13.6, 10.6, 2.0, 0.7, -0.3, 0.72], [-20.5, 6.4, 2.6, 0.9, -0.4, 0.82], [-27.5, 8.4, 2.6, 1.0, -0.2, 0.82], [-18.5, 12.2, 3.2, 0.5, 0.02, 0.7], [-31.5, 5.2, 1.8, 0.8, -0.3, 0.74], [-7.0, 12.9, 4.2, 0.42, 0.0, 0.75],
+  [-10.6, 3.4, 1.7, 0.5, -0.7, 0.7], [-5.4, 8.9, 1.2, 0.45, -1.0, 0.7], [-9.6, 9.1, 1.0, 0.5, 0.2, 0.68], [-2.9, 3.4, 0.55, 0.28, -0.4, 0.7], [-5.6, 3.3, 0.7, 0.22, -1.1, 0.68], [-16.6, 8.7, 1.9, 0.5, -0.2, 0.7], [-22.5, 10.4, 1.4, 0.6, 0.4, 0.72], [-17.5, 3.0, 1.6, 0.7, 0.9, 0.7],
   [-24.0, 1.2, 2.4, 0.9, -0.4, 0.68], [-33.0, 12.9, 3.4, 0.4, 0.0, 0.7], [-3.0, -4.5, 2.2, 1.1, 0.9, 0.7], [-15, -6, 3, 1.3, 0.2, 0.7], [6, 3, 2.6, 1.2, 1.1, 0.7],
 ];
 function poolTexture(): THREE.DataTexture {
@@ -88,7 +89,9 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
       if(ds<30.){ float lf=smoothstep(.46,.66,n2.g*.6+n1.a*.4+exp(-abs(p.y-13.)*1.6)*.16+exp(-abs(p.y-18.6)*3.)*.2); for(int i=0;i<2;i++){ vec2 q=p*(i==0?7.:4.7)+float(i)*17.3, id=floor(q); vec2 h=hash22(id+31.*float(i)); float a=h.x*6.28; vec2 c=(fract(q)-.5-(h.yx-.5)*.45)*mat2(cos(a),-sin(a),sin(a),cos(a)); float L=length(c*vec2(1.,5.5)+vec2(0.,sin(c.x*5.)*.4)); float on=step(hash12(id+77.),lf*.34); float m=on*clamp((.38-L)/(px*9.)+.5,0.,1.)*clamp(.03/px,0.,1.); alb=mix(alb,mix(vec3(.19,.125,.030),vec3(.095,.052,.022),hash12(id+5.))*(.7+.6*abs(c.y*9.)),m); low-=m*.05; slope=mix(slope,vec2(.04)*c,m); film=mix(film,.55,m); } }
       // 물 높이: 천천히 변하는 웅덩이 지도 + 가장자리를 흩트리는 잔 얼룩 + 꺼진 블록
       float lvl=pool+low+(n3.r-.5)*.07+(n2.a-.5)*.06, water=smoothstep(.545-px*.35,.575+px*.35,lvl), damp=smoothstep(.30,.56,lvl);
-      alb*=mix(.78,.42,damp); film=clamp(film+damp*.55,0.,1.);
+      // 마른 자리: 밝고 윤기 없음. 젖은 자리: 색이 짙어지고 하늘을 비춘다.
+      float dry=smoothstep(.56,.40,n2.b*.55+n1.r*.45+(pool-.30)*.9+(n3.a-.5)*.10)*(1.-damp);
+      alb*=mix(mix(.74,1.35,dry),.42,damp); film=clamp(film*(1.-dry*.92)+damp*.6,0.,1.); micro=mix(micro,.3,dry);
       vec4 a0,a1; vec2 u1=(p-${v4(G1)}.xy)/${v4(G1)}.zw; vec2 u0=(p-${v4(G0)}.xy)/${v4(G0)}.zw;
       a0=texture2D(tA0,u0); a1=texture2D(tA1,u0);
       float in1=smoothstep(0.,.04,min(min(u1.x,1.-u1.x),min(u1.y,1.-u1.y))); if(in1>0.){ a0=mix(a0,texture2D(tB0,u1),in1); a1=mix(a1,texture2D(tB1,u1),in1); }
