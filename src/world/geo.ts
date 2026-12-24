@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { signUv } from './signs';
 
-export type MatKey = 'steel' | 'conc' | 'floor' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow';
+export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow';
 /** 켜지는 시점이 같은 발광체 묶음. 순서는 셰이더의 uGlow와 같다. */
 export const GLOW = { store: 0, park: 1, orange: 2, green: 3, road: 4, train: 5, always: 6, flash: 7 } as const;
 export class Part { pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; }

@@ -14,7 +14,7 @@ import type { Light, MatKey } from '../../src/world/geo';
 import { GROUND_MAPS, UNLIT, mapSize, signature, staticChunks } from '../../src/world/static';
 import { SHORE, WATER_Y } from '../../src/world/layout';
 
-const ALBEDO: Partial<Record<MatKey, number>> = { steel: 0.2, conc: 0.32, floor: 0.12, paint: 0.4, panel: 0.35, metal: 0.25, inox: 0.35, wood: 0.18, rock: 0.14, bark: 0.1, leaf: 0.12, cloth: 0.2, sign: 0.4 };
+const ALBEDO: Partial<Record<MatKey, number>> = { steel: 0.2, conc: 0.32, floor: 0.12, tile: 0.4, paint: 0.4, panel: 0.35, metal: 0.25, inox: 0.35, wood: 0.18, rock: 0.14, bark: 0.1, leaf: 0.12, cloth: 0.2, sign: 0.4 };
 const RAYS = +(process.env.RAYS ?? 96), BOUNCES = 2;
 const ONLY = process.env.ONLY?.split(',') ?? null;
 const chunks = staticChunks();

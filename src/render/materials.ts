@@ -44,6 +44,9 @@ void main(){
     vec3 nm=texture2D(tN,uv).xyz*2.-1.; nm.xy*=uBump*smoothstep(140.,20.,dist);
     N=normalize(T*inv*nm.x+B*inv*nm.y+N0*max(nm.z,.2));
   #endif
+  #ifdef TILES
+    { vec2 q=vUv2/.6, f=(.5-abs(fract(q)-.5))*.6, w=fwidth(vUv2)+1e-4; alb*=(.93+.1*hash12(floor(q)))*(1.-.5*max(clamp((.003-f.x)/w.x+.5,0.,1.)*min(1.,.006/w.x),clamp((.003-f.y)/w.y+.5,0.,1.)*min(1.,.006/w.y))); }
+  #endif
   #ifdef RIBS
     // 골판: 22cm마다 좁게 솟은 골. 옆면에서만 휘고, 멀어지면 평평하게 되돌린다
     { vec3 t=normalize(vec3(N0.z,0.,-N0.x)+vec3(1e-5,0.,0.)); float q=dot(vP,t)/.22, f=abs(fract(q)-.5)*.22, fw=fwidth(q)*.22, k=smoothstep(.10,.02,fw)*(1.-abs(N0.y));
@@ -88,12 +91,13 @@ void main(){
   gl_FragColor=vec4(haze(c,dist),dist);
 }`;
 
-interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; ribs?: boolean; double?: boolean }
+interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; ribs?: boolean; tiles?: boolean; double?: boolean }
 const DEFS: Partial<Record<MatKey, Def>> = {
   steel: { map: 'floor', avg: 0x565654, scale: 0.45, bump: 0.25, rough: 0.48, roughMap: [0, 0.25], metal: 0.1, grime: 0.3, detail: 0.4 },
   conc: { map: 'wall', avg: 0x8d8570, scale: 0.4, bump: 0.8, rough: 0.8, roughMap: [0, 0.3], grime: 0.6, detail: 0.8, formwork: true },
   floor: { map: 'floor', avg: 0x565654, scale: 0.5, bump: 0.5, rough: 0.6, roughMap: [0, 0.3], grime: 0.4, detail: 0.8 },
   panel: { map: 'floor', avg: 0x565654, scale: 0.6, bump: 0.12, rough: 0.46, roughMap: [0, 0.2], grime: 0.4, detail: 0.25, ribs: true },
+  tile: { map: 'floor', avg: 0x565654, scale: 0.5, bump: 0.15, rough: 0.35, roughMap: [0, 0.2], grime: 0.1, detail: 0.35, tiles: true },
   paint: { map: 'floor', avg: 0x565654, scale: 0.6, bump: 0.12, rough: 0.42, roughMap: [0, 0.2], grime: 0.14, detail: 0.15 },
   metal: { rough: 0.42, metal: 0.45, grime: 0.3 },
   inox: { map: 'floor', avg: 0x565654, scale: 0.8, bump: 0.08, rough: 0.28, roughMap: [0, 0.2], metal: 0.85, grime: 0.1, detail: 0.15 },
@@ -120,6 +124,7 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   if (d.map) { defines.MAPPED = 1; u.tD.value = load(d.map + '_d', true); u.tN.value = load(d.map + '_n', false); u.tR.value = load(d.map + '_r', false); }
   if (d.formwork) defines.FORMWORK = 1;
   if (d.turn) defines.TURN = 1;
+  if (d.tiles) defines.TILES = 1;
   if (d.ribs) defines.RIBS = 1;
   if (d.matte) defines.MATTE = 1;
   if (d.sway) defines.SWAY = 1;

@@ -62,8 +62,7 @@ function shelf(g: Geo, r: () => number, x0: number, x1: number, z: number, dir: 
 
 function inside(g: Geo, W: number, D: number, r: () => number) {
   const w = W * 2, d = D * 2;
-  g.use('floor', rgb(0xb8b4aa)); g.box(w - 0.3, 0.02, d - 0.2, 0, F - 0.01, 0, { seg: 0.5 }, 'b');
-  g.use('metal', rgb(0x8c8a84)); for (let x = -4.2; x < 4.3; x += 0.6) g.box(0.006, 0.002, d - 0.3, x, F + 0.001, 0, {}, 'b'); for (let z = -3; z < 3.3; z += 0.6) g.box(w - 0.3, 0.002, 0.006, 0, F + 0.001, z, {}, 'b'); // 타일 줄눈
+  g.use('tile', rgb(0xb8b4aa)); g.box(w - 0.3, 0.02, d - 0.2, 0, F - 0.01, 0, { seg: 0.5 }, 'b'); // 줄눈은 재질에서 긋는다
   g.glow(GLOW.store, 1.9, WARM, () => { for (const z of [-2.1, 0, 2.1]) for (let i = 0; i < 5; i++) g.box(1.32, 0.03, 0.22, -2.96 + i * 1.48, 2.955, z); });
   g.use('metal', rgb(0xb8b8b4)); for (let x = -4; x < 4.3; x += 0.6) g.box(0.012, 0.012, d - 0.3, x, 2.965, 0); for (const x of [-1.9, 2.4]) { g.box(0.75, 0.03, 0.75, x, 2.955, 1.05); g.use('metal', DARK); for (let i = 0; i < 5; i++) g.box(0.5, 0.012, 0.012, x, 2.935, 0.85 + i * 0.1); g.use('metal', rgb(0xb8b8b4)); }
   // 뒷벽 왼쪽: 음료 냉장고 다섯 칸
