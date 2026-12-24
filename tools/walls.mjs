@@ -9,7 +9,7 @@ const fill = (S) => { const seen = new Set(['0,0']), open = [[0, 0]]; while (ope
 let bad = 0; const ok = (n, v, extra = '') => { if (!v) bad++; console.log(v ? '통과' : '실패', n, extra); };
 m.setDoor(0); ok('문이 닫혀 있으면 매장에 들어가지 못한다', !fill(0.15).some(([x, z]) => inShop(x, z)));
 m.setDoor(SHOP.door.slide); const from = fill(0.1), where = {}, shop = from.filter(([x, z]) => inShop(x, z)).map(([x, z]) => toStore(x, z)), has = (x, z, d = 0.12) => shop.some(([a, b]) => Math.hypot(a - x, b - z) < d);
-for (const [n, x, z] of [['문 안쪽', 0.08, 2.4], ['앞 통로', -1.6, 1.6], ['두 진열대 사이', -0.7, -0.3], ['냉장고 앞', -2.2, -2.04], ['컵라면 앞', 1.8, -2.4], ['계산대 앞', 1.6, 0.8], ['전자레인지 앞', 3.3, -1.6], ['강 쪽 통로', -2.77, 0.5], ['낮은 선반 앞', -3.3, -1.3]]) ok(`${n}에 설 수 있다`, has(x, z));
+for (const [n, x, z] of [['문 안쪽', 0.08, 2.4], ['앞 통로', -1.6, 1.6], ['두 진열대 사이', -0.7, -0.3], ['냉장고 앞', -2.2, -2.04], ['컵라면 앞', 1.8, -2.4], ['계산대 앞', 1.6, 0.8], ['전자레인지 앞', 3.3, -1.6], ['강 쪽 통로', -2.77, 0.5], ['낮은 선반 앞', -3.3, -1.3], ['창가(시점 12)', -3.0, 2.1], ['계산대 옆(시점 13)', 1.6, 1.95]]) ok(`${n}에 설 수 있다`, has(x, z));
 ok('계산대 뒤에는 들어갈 수 없다', !shop.some(([x, z]) => x > SHOP.counter.x0 && z > SHOP.counter.z0));
 { let step = 0; for (let z = 5.4; z > 2.4; z -= 0.02) { const [a, b] = fromStore(0.08, z), [c, d] = fromStore(0.08, z - 0.02); step = Math.max(step, Math.abs(floorAt(a, b) - floorAt(c, d))); } ok('문 앞 바닥이 턱 없이 이어진다', step < 0.02 && Math.abs(floorAt(...fromStore(0.08, 2)) - 0.18) < 1e-6, `가장 큰 높이차 ${(step * 100).toFixed(1)}cm`); }
 /** 마구 걷는다. 방향을 자주 바꾸면 좁은 곳에 더 자주 끼어 본다 */

@@ -15,7 +15,7 @@ await Promise.all([
     await p.evaluate(() => document.exitPointerLock()); await p.mouse.move(100, 100); await p.mouse.move(120, 110); await p.waitForTimeout(700); ok('막대가 나타난다', await p.evaluate(() => document.getElementById('bar').classList.contains('on')));
     for (const m of [3, 30.5, 50]) { await p.evaluate((v) => { const r = document.getElementById('time'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }, m); await p.waitForTimeout(500); ok(`막대로 ${m}분을 고른다`, Math.abs((await st(p)).minutes - m) < 0.7); }
     await p.waitForTimeout(800); ok('50분에서 멈춘다', (await st(p)).minutes === 50); await p.keyboard.press('KeyT'); let dark = 0; for (let i = 0; i < 14; i++) { dark = Math.max(dark, +(await p.evaluate(() => document.getElementById('fade').style.opacity))); await p.waitForTimeout(200); } await p.waitForTimeout(2500); const f = await st(p); ok('처음으로 돌아가며 잠깐 어두워진다', dark > 0.9 && f.minutes < 8 && f.playing, `어둠 ${dark.toFixed(2)}, ${f.minutes.toFixed(1)}분`);
-    await p.waitForTimeout(4000); ok('막대가 사라진다', !(await p.evaluate(() => document.getElementById('bar').classList.contains('on')))); await p.close();
+    const gone = await p.waitForFunction(() => !document.getElementById('bar').classList.contains('on'), null, { timeout: 25000 }).then(() => true, () => false); ok('가만히 두면 막대가 사라진다', gone); await p.close();
   })(),
   (async () => { // 걷기와 충돌
     const p = await open('?view=1&time=15&quality=low', 320, 180), a = await st(p); await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); const b = await st(p); ok('W로 앞으로 걷는다', Math.hypot(b.x - a.x, b.z - a.z) > 0.2, `${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)}m`);

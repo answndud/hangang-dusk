@@ -18,10 +18,10 @@ const ALBEDO: Partial<Record<MatKey, number>> = { steel: 0.2, conc: 0.32, floor:
 const RAYS = +(process.env.RAYS ?? 96), BOUNCES = 2;
 const ONLY = process.env.ONLY?.split(',') ?? null;
 const chunks = staticChunks();
-/** 눈에 덜 띄는 곳은 광선을 줄인다: 잎은 조금만, 북쪽·남쪽 구간과 호안 돌은 절반 */
-const effort = (chunk: string, k: MatKey) => (k === 'leaf' ? 0.06 : chunk === 'north' || chunk === 'south' || k === 'rock' ? 0.4 : chunk === 'store' && k === 'cloth' ? 1.5 : chunk === 'store' && k !== 'floor' && k !== 'conc' && k !== 'paint' ? 0.6 : 1);
 /** 가까이서 보는 매장 덩어리. 파묻힌 정점을 메우고 잡음을 고른다 */
 const CLOSE = new Set(['store', 'goods', 'shop']);
+/** 눈에 덜 띄는 곳은 광선을 줄인다: 잎은 조금만, 북쪽·남쪽 구간과 호안 돌은 절반 */
+const effort = (chunk: string, k: MatKey) => (k === 'leaf' ? 0.06 : chunk === 'north' || chunk === 'south' || k === 'rock' ? 0.4 : CLOSE.has(chunk) && k === 'cloth' ? 1.5 : chunk === 'store' && k !== 'floor' && k !== 'conc' && k !== 'paint' ? 0.6 : 1);
 type Job = { kind: 'v'; chunk: number; mat: MatKey; from: number; to: number } | { kind: 'g'; map: number; from: number; to: number };
 
 if (isMainThread) {
@@ -152,7 +152,7 @@ function worker() {
     const out = new Uint8Array((job.to - job.from) * 8), bad = new Uint8Array(job.to - job.from); seed = job.from * 7919 + 13;
     if (job.kind === 'v') {
       const c = chunks[job.chunk], p = c.geo.parts.get(job.mat)!, q0 = insetOf(job.chunk, job.mat), rays = Math.max(4, RAYS * effort(c.name, job.mat));
-      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, 0.012); gather(P, Nn, acc, rays, job.mat === 'leaf', c.name === 'store' && (job.mat === 'cloth' || job.mat === 'paint') ? 32 : 10); if (shut > 0.8) bad[i - job.from] = 1; enc(acc, out, (i - job.from) * 8); }
+      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, 0.012); gather(P, Nn, acc, rays, job.mat === 'leaf', CLOSE.has(c.name) && (job.mat === 'cloth' || (c.name === 'store' && job.mat === 'paint')) ? 32 : 10); if (shut > 0.8) bad[i - job.from] = 1; enc(acc, out, (i - job.from) * 8); }
     } else {
       const m = GROUND_MAPS[job.map], [w] = mapSize(m); Nn.set(0, 1, 0);
       for (let i = job.from; i < job.to; i++) { P.set(m.x0 + ((i % w) + 0.5) * m.cell, 0.006, m.z0 + (Math.floor(i / w) + 0.5) * m.cell); gather(P, Nn, acc, RAYS); enc(acc, out, (i - job.from) * 8); }

@@ -72,7 +72,7 @@ function counter(g: Geo) {
   g.at(2.5, 0, 1.6, 0, () => { g.use('metal', GALV); g.box(0.44, 0.05, 0.6, 0, TOP + 0.025, 0); g.box(0.44, 0.04, 0.6, 0, TOP + 0.43, 0); for (const a of [-0.2, 0.2]) for (const b of [-0.28, 0.28]) g.box(0.018, 0.36, 0.018, a, TOP + 0.23, b); g.glow(GLOW.store, 1.2, rgb(0xffb35a), () => g.box(0.36, 0.012, 0.5, 0, TOP + 0.404, 0)); g.use('glass', [1, 1, 1]); g.quad(v3(-0.205, TOP + 0.05, -0.28), v3(-0.205, TOP + 0.05, 0.28), v3(-0.205, TOP + 0.41, 0.28), v3(-0.205, TOP + 0.41, -0.28)); for (const s of [-1, 1]) g.quad(v3(-0.2, TOP + 0.05, s * 0.29), v3(0.2, TOP + 0.05, s * 0.29), v3(0.2, TOP + 0.41, s * 0.29), v3(-0.2, TOP + 0.41, s * 0.29)); });
   // 뒤쪽 선반의 등판
   g.at(S.x1 - 0.01, 0, 1.55, -Math.PI / 2, () => { g.use('wood', OAK); g.box(3.0, 2.1, 0.02, 0, F + 1.05, 0.005, { seg: 0.4 }); }); void BACK_Y;
-  g.at(S.clerk[0], F, S.clerk[1], -Math.PI / 2 + 0.12, () => clerk(g));
+
 }
 /** 전자레인지와 온수기, 벽 안내, 시계. 컵라면 벽 옆이다 */
 function microwave(g: Geo) {
@@ -135,8 +135,10 @@ function onCounter(g: Geo) {
 const card2 = (g: Geo, n: string, w: number, h: number, x: number, y: number, z: number) => g.at(x, y, z, -Math.PI / 2, () => { card(g, n, w, h, 0, 0, 0.002); g.use('paint', WHITE); g.box(w, h, 0.003, 0, 0, 0); g.box(w * 0.8, 0.004, 0.05, 0, -h / 2, -0.02); }, -0.2);
 /** 구운 고구마: 양 끝이 가늘고 조금 휜 덩어리 */
 function potato(g: Geo, x: number, y: number, z: number, s: number) {
-  const L = 0.062 + 0.012 * Math.sin(s * 3), bend = 0.008 * Math.sin(s * 5), col = [0x64402f, 0x55352b, 0x6e4a36][Math.floor(Math.abs(s * 7)) % 3];
+  const L = 0.062 + 0.012 * Math.sin(s * 3), bend = 0.008 * Math.sin(s * 5), col = [0x5c4438, 0x4e3a33, 0x66503f][Math.floor(Math.abs(s * 7)) % 3];
   g.at(x, y, z, Math.sin(s) * 0.35, () => g.grid(14, 10, (u, v) => { const a = u * 6.28319, t = v * 2 - 1, r = 0.024 * Math.max(0, 1 - Math.abs(t) ** 2.4) ** 0.62 * (1 + 0.05 * Math.sin(t * 4 + s * 4 + a) + 0.035 * Math.sin(a * 2 + s)) + 0.0006, dr = -t * 0.55; return [v3(t * L, Math.cos(a) * r, Math.sin(a) * r + bend * (1 - t * t)), v3(-dr, Math.cos(a), Math.sin(a)), u, v]; }, { mat: 'bark', col: rgb(col) }));
 }
+/** 점원. 가까이서 볼 것과 멀리서 볼 것을 따로 만든다 */
+export const staff = (g: Geo, near: boolean) => g.at(S.clerk[0], F, S.clerk[1], -Math.PI / 2 + 0.12, () => clerk(g, near));
 /** 점원의 이름표처럼 계산대 너머에서만 읽히는 것 */
 function nearClerk(g: Geo) { g.at(S.clerk[0], F, S.clerk[1], -Math.PI / 2 + 0.12, () => g.at(0.078, 1.27, 0.1155, 0.42, () => card(g, 'name', 0.056, 0.0167, 0, 0, 0))); }

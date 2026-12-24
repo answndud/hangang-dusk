@@ -19,8 +19,10 @@ bool within(vec3 q){ return all(greaterThan(q,RM0-.03))&&all(lessThan(q,RM1+.03)
 vec3 roomRef(vec3 q, vec3 r, vec3 siteR, float lod){
   q=clamp(q,RM0+.02,RM1-.02); vec3 a=(RM0-q)/r, b=(RM1-q)/r, m=max(a,b); float t=min(m.x,min(m.y,m.z)); vec3 h=q+r*t;
   vec3 col=min(textureLod(tRoom,h-${v3(AT)},lod).rgb,vec3(12.));
-  float w=max(step(RM1.z-.02,h.z)*step(.3,h.y),step(h.x,RM0.x+.02)*step(${n(SHOP.river.y0)},h.y)*step(h.y,${n(SHOP.river.y1)})*step(${n(SHOP.river.z0)},h.z)*step(h.z,${n(SHOP.river.z1)}));
-  if(w>.5) col+=skyRough(siteR,.25)*.55; return col; }`;
+  // 거친 면에 비친 창은 가장자리가 번진다
+  float k=max(.02,(lod-1.)*.32), k2=k*.5; vec4 e=vec4(${n(SHOP.river.y0)},${n(SHOP.river.y1)},${n(SHOP.river.z0)},${n(SHOP.river.z1)});
+  float w=max(smoothstep(RM1.z-.02-k,RM1.z-.02,h.z)*smoothstep(.3-k2,.3+k2,h.y), (1.-smoothstep(RM0.x+.02,RM0.x+.02+k,h.x))*smoothstep(e.x-k2,e.x+k2,h.y)*(1.-smoothstep(e.y-k2,e.y+k2,h.y))*smoothstep(e.z-k2,e.z+k2,h.z)*(1.-smoothstep(e.w-k2,e.w+k2,h.z)));
+  if(w>.002) col+=skyRough(siteR,.25)*.55*w; return col; }`;
 
 /** 재질들이 함께 쓰는 값 */
 export const ROOM = { tRoom: { value: null as THREE.Texture | null }, uShop: { value: 0 }, uEyeIn: { value: new THREE.Vector3() } };
