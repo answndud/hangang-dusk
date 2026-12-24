@@ -1,0 +1,28 @@
+// 걷기, 충돌, 시간 조작, 화질 전환을 실제 키 입력과 마우스로 확인한다.
+import { createRequire } from 'node:module';
+import { createServer } from 'vite';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const server = await createServer({ logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } }); await server.listen();
+const browser = await chromium.launch(), base = server.resolvedUrls.local[0]; let bad = 0; const errors = [];
+const ok = (n, v, extra = '') => { if (!v) bad++; console.log(v ? '통과' : '실패', n, extra); };
+const open = async (q, w = 400, h = 225) => { const p = await browser.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); }); p.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) errors.push('외부 요청 ' + r.url()); }); await p.goto(base + q); await p.waitForFunction('window.__ready===true', null, { timeout: 60000 }); return p; };
+const st = (p) => p.evaluate(() => window.__state());
+await Promise.all([
+  (async () => { // 시작 안내 → 시작 → 시간 흐름과 T
+    const p = await open('?quality=low'); ok('시작 안내가 보인다', await p.locator('#start').isVisible()); const a = await st(p); await p.waitForTimeout(1500); const b = await st(p);
+    ok('안내가 떠 있는 동안 저녁은 멈추고 전동차 시계는 간다', a.minutes === b.minutes && b.clock > a.clock); await p.click('#go'); await p.waitForTimeout(2500); const c = await st(p); ok('시작하면 저녁이 흐른다', c.minutes > b.minutes, `${b.minutes}→${c.minutes.toFixed(2)}`);
+    await p.keyboard.press('KeyT'); await p.waitForTimeout(600); const d = await st(p); await p.waitForTimeout(1500); const e = await st(p); ok('T로 멈춘다 (전동차 시계는 계속)', d.minutes === e.minutes && !e.playing && e.clock > d.clock); await p.keyboard.press('KeyT'); await p.waitForTimeout(1200); ok('T로 다시 잇는다', (await st(p)).minutes > e.minutes);
+    await p.evaluate(() => document.exitPointerLock()); await p.mouse.move(100, 100); await p.mouse.move(120, 110); await p.waitForTimeout(700); ok('막대가 나타난다', await p.evaluate(() => document.getElementById('bar').classList.contains('on')));
+    for (const m of [3, 30.5, 50]) { await p.evaluate((v) => { const r = document.getElementById('time'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }, m); await p.waitForTimeout(500); ok(`막대로 ${m}분을 고른다`, Math.abs((await st(p)).minutes - m) < 0.7); }
+    await p.waitForTimeout(800); ok('50분에서 멈춘다', (await st(p)).minutes === 50); await p.keyboard.press('KeyT'); let dark = 0; for (let i = 0; i < 14; i++) { dark = Math.max(dark, +(await p.evaluate(() => document.getElementById('fade').style.opacity))); await p.waitForTimeout(200); } await p.waitForTimeout(2500); const f = await st(p); ok('처음으로 돌아가며 잠깐 어두워진다', dark > 0.9 && f.minutes < 8 && f.playing, `어둠 ${dark.toFixed(2)}, ${f.minutes.toFixed(1)}분`);
+    await p.waitForTimeout(4000); ok('막대가 사라진다', !(await p.evaluate(() => document.getElementById('bar').classList.contains('on')))); await p.close();
+  })(),
+  (async () => { // 걷기와 충돌
+    const p = await open('?view=1&time=15&quality=low', 320, 180), a = await st(p); await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); const b = await st(p); ok('W로 앞으로 걷는다', Math.hypot(b.x - a.x, b.z - a.z) > 0.8, `${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)}m`);
+await p.close(); const r = await open('?view=6&time=15&quality=low', 320, 180), z0 = (await st(r)).z; await r.keyboard.down('ShiftLeft'); await r.keyboard.down('KeyW'); await r.waitForTimeout(5000); const c = await st(r); await r.keyboard.up('KeyW'); ok('난간에 막힌다', c.z > z0 && c.z < 18.5, `z ${z0}→${c.z.toFixed(2)}, 난간 18.8`); ok('시각을 지정하면 저녁이 멈춰 있다', c.minutes === 15); await r.close();
+  })(),
+  (async () => { // 화질 세 단계가 모두 그려지는지
+    const p = await open('?view=5&time=30&quality=low', 320, 180); for (const q of ['medium', 'high', 'low']) { await p.evaluate((v) => document.querySelector(`#quality [data-q=${v}]`).click(), q); await p.waitForTimeout(2500); const s = await st(p); ok(`화질 ${q}`, s.quality === q); } await p.close();
+  })(),
+]);
+ok('콘솔 오류와 외부 요청이 없다', errors.length === 0, errors.slice(0, 3).join(' | ')); await browser.close(); await server.close(); process.exit(bad ? 1 : 0);

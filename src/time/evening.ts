@@ -60,7 +60,7 @@ export const elevOfRow = (j: number) => ((j / (LUT_H - 1)) ** 2) * 90;
 export const SUN_DIR: [number, number] = [-Math.SQRT1_2, Math.SQRT1_2];
 
 /** 인공조명 세기: 편의점, 공원등, 교각 주황, 상판 초록, 위층 가로등 */
-export const GAIN = [3.3, 1.3, 3.6, 2.2, 1.2];
+export const GAIN = [3.3, 8.0, 2.8, 2.0, 1.2];
 
 export interface Evening {
   minutes: number; exposure: number;
@@ -115,8 +115,8 @@ export function evening(minutes: number, lut: Float32Array = new Float32Array(LU
     minutes: t, exposure, lut,
     cloudDark: out(at(CLOUD_LAB, 0, t)), cloudLit: out(at(CLOUD_LAB, 1, t)),
     bases: [sky[0], sky[1], sky[2],
-      scale('FFE3BC', GAIN[0]), scale('FFDCA8', GAIN[1] * on(8, 11.5)), scale('FFA55C', GAIN[2] * on(10.5, 14)), scale('7FD69A', GAIN[3] * on(11.5, 15)), scale('FFE0B0', GAIN[4] * on(8.5, 12.5))],
-    windowFrac: 0.05 + 0.27 * on(3, 18) + 0.26 * on(15, 45),
+      scale('FFE3BC', GAIN[0]), scale('FFDCA8', GAIN[1] * on(8, 11.5)), scale('FFB070', GAIN[2] * on(10.5, 14)), scale('8AD0A0', GAIN[3] * on(11.5, 15)), scale('FFE0B0', GAIN[4] * on(8.5, 12.5))],
+    windowFrac: 0.05 + 0.25 * on(3, 18) + 0.10 * on(15, 45),
     haze: out(mix3(mix3(col(1.5, 0.6), col(6, 0.3), 0.6), [0.36, 0, -0.06], 0.42)),
   };
 }

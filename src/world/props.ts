@@ -4,8 +4,8 @@ import { GLOW, Geo, rgb, v3, type Light } from './geo';
 import { SHORE, WATER_Y } from './layout';
 
 const DARK = rgb(0x33363c), GALV = rgb(0x8d9196);
-export const LAMPS: [number, number][] = [[-36, 18.3], [-62, 18.3], [-86, 18.3], [8, 18.3], [32, 18.3], [-24, -9], [-58, -12]];
-export const BENCHES: [number, number, number][] = [[-23.5, 12.6, 0], [-53, 12.6, 0], [6, 12.4, 0], [-10, -8.5, 2.6]];
+export const LAMPS: [number, number][] = [[-36, 18.3], [-62, 18.3], [-86, 18.3], [8, 18.3], [32, 18.3], [-24, -9], [-58, -12], [4.5, -5.5], [-9.5, -6.8]];
+export const BENCHES: [number, number, number][] = [[-23.5, 12.6, 0], [-53, 12.6, 0], [6, 12.4, 0], [-6.2, -9.5, 2.6]];
 export const RACK = { x: -34, z: -6.5, n: 8 } as const;
 export const PARK_SIGN: [number, number, number] = [-21, -4.5, 1.05];
 export const CCTV: [number, number] = [-41.8, 18.25];

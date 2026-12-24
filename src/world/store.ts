@@ -15,7 +15,7 @@ export function store(g: Geo, lights: Light[]) {
   lights.push({ basis: 'store', pos: world(-0.7, 3.72, D + 0.24), dir: out.clone(), power: 0.55, n: 1, rect: [side.clone().multiplyScalar(6), v3(0, 0.7, 0)], range: 40 });
   lights.push({ basis: 'store', pos: world(-2.1, 1.5, -2.55), dir: out.clone(), power: 0.7, n: 1, rect: [side.clone().multiplyScalar(4), v3(0, 1.8, 0)], range: 12 });
   g.at(STORE.x, 0, STORE.z, STORE.rot, () => g.glow(GLOW.store, 4, WARM, () => { for (let i = 0; i < 4; i++) g.box(0.16, 0.02, 0.16, -3.3 + i * 2.2, 3.055, D + 0.85, {}, 't'); }));
-  for (let i = 0; i < 4; i++) lights.push({ basis: 'store', pos: world(-3.3 + i * 2.2, 3.0, D + 0.85), dir: v3(0, -1, 0), power: 2.6, n: 1.5, range: 25 });
+  for (let i = 0; i < 4; i++) lights.push({ basis: 'store', pos: world(-3.3 + i * 2.2, 3.0, D + 0.85), dir: v3(0, -1, 0), power: 7, n: 1.2, range: 30 });
 }
 
 function shell(g: Geo, W: number, D: number, h: number) {

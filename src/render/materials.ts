@@ -25,13 +25,13 @@ uniform sampler2D tD, tN, tR; uniform vec3 uAvg; uniform float uScale, uBump, uR
 void main(){
   vec3 N0=normalize(vN); if(!gl_FrontFacing) N0=-N0;
   vec3 V=uCam-vP; float dist=length(V); V/=dist;
-  vec3 N=N0, alb=vC; float rough=uRough; vec2 uv=vUv2*uScale;
+  vec3 N=N0, alb=clamp(vC,0.,1.); float rough=uRough; vec2 uv=vUv2*uScale;
   #ifdef TURN
     uv=uv.yx*vec2(1.,-1.);
   #endif
   float em=0.; int eg=0;
   #ifdef SIGN
-    alb=texture2D(tD,vUv2).rgb*.8; em=vC.r; eg=int(vC.g+.5);
+    alb=texture2D(tD,vUv2).rgb*.8; em=clamp(vC.r,0.,2.); eg=int(vC.g+.5);
   #endif
   #ifdef MAPPED
     // 큰 얼룩과 작은 입자를 섞어 반복을 숨긴다
@@ -61,12 +61,12 @@ void main(){
     float pv=hash12(floor(fw)+7.); alb*=(1.-.28*seam)*(1.-.5*hole)*(.9+.2*pv);
     alb*=mix(vec3(.55,.55,.5),vec3(1.),smoothstep(-1.6,1.4+.8*(g1.r-.5),vP.y)); // 물가의 젖은 띠
   #endif
-  vec3 E=irradiance(vB0,vB1);
+  vec3 E=irradiance(clamp(vB0,0.,1.),clamp(vB1,0.,1.)); // 얇은 면 가장자리에서 보간값이 범위를 벗어나는 것을 막는다
   #ifdef MAPPED
     E*=clamp(1.+dot(N-N0,normalize(vec3(-.35,.8,.35)))*1.1,.45,1.6);
   #endif
   E+=trainLight(vP,N);
-  float sv=skyVis(vB0); vec3 R=reflect(-V,N);
+  float sv=skyVis(clamp(vB0,0.,1.)); vec3 R=reflect(-V,N);
   vec3 F0=mix(vec3(.04),alb,uMetal); float nv=max(dot(N,V),0.);
   vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*fres(nv);
   vec3 env=skyRough(R,rough)*smoothstep(-.35-rough*.4,.12,R.y)*smoothstep(0.,.55,sv+.05)+(E-sv*.0)*.35*rough;
@@ -126,7 +126,7 @@ export const glowMaterial = () => new THREE.ShaderMaterial({
       m=m*instanceMatrix;
     #endif
     vec4 w=m*vec4(position,1.); vC=aCol; vP=(uSiteInv*w).xyz; vG=uv; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `${COMMON} varying vec3 vC, vP; varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=vC*(vG.y*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
+  fragmentShader: `${COMMON} varying vec3 vC, vP; varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=clamp(vC,0.,1.)*(clamp(vG.y,0.,16.)*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
 });
 /** 유리: 하늘과 주변을 약하게 비추고 안쪽이 보인다 */
 export const glassMaterial = () => new THREE.ShaderMaterial({
