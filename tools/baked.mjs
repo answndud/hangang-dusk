@@ -3,7 +3,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { rolldown } from 'rolldown';
 mkdirSync('node_modules/.bake', { recursive: true });
-writeFileSync('node_modules/.bake/baked-in.ts', "export * from '../../src/world/static'; export { setClerk } from '../../src/world/clerk';");
+writeFileSync(
+  'node_modules/.bake/baked-in.ts',
+  "export * from '../../src/world/static'; export { setClerk } from '../../src/world/clerk';",
+);
 const bundle = await rolldown({ input: 'node_modules/.bake/baked-in.ts', platform: 'node' });
 const { output } = await bundle.generate({ format: 'esm' });
 writeFileSync('node_modules/.bake/baked.mjs', output[0].code);

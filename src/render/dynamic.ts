@@ -9,11 +9,18 @@ const LAST = STEPS.length - 1;
 export async function refreshPeriod(frames = 14): Promise<number> {
   const at: number[] = [];
   const all = new Promise<void>((done) => {
-    const tick = (t: number) => { at.push(t); if (at.length > frames) done(); else requestAnimationFrame(tick); };
+    const tick = (t: number) => {
+      at.push(t);
+      if (at.length > frames) done();
+      else requestAnimationFrame(tick);
+    };
     requestAnimationFrame(tick);
   });
   await Promise.race([all, new Promise((ok) => setTimeout(ok, 700))]); // 가려진 탭에서는 오지 않는다
-  const gaps = at.slice(1).map((t, i) => t - at[i]).sort((a, b) => a - b);
+  const gaps = at
+    .slice(1)
+    .map((t, i) => t - at[i])
+    .sort((a, b) => a - b);
   return gaps.length < 5 ? 0 : gaps[gaps.length >> 1] / 1000;
 }
 
@@ -29,34 +36,60 @@ export class DynamicScale {
   private falling = false;
   private stuck = 0;
   /** goal: 지키려는 프레임 시간(초), floor: 화면이 낼 수 있는 가장 짧은 프레임 시간(초) */
-  constructor(private goal: number, private apply: (k: number) => void, private floor = 0) {}
+  constructor(
+    private goal: number,
+    private apply: (k: number) => void,
+    private floor = 0,
+  ) {}
 
-  get scale() { return STEPS[this.step]; }
+  get scale() {
+    return STEPS[this.step];
+  }
 
   reset(goal: number) {
-    this.goal = goal; this.step = 0; this.sum = this.n = this.calm = this.stuck = 0; this.wait = 6; this.falling = false;
+    this.goal = goal;
+    this.step = 0;
+    this.sum = this.n = this.calm = this.stuck = 0;
+    this.wait = 6;
+    this.falling = false;
   }
 
   tick(dt: number) {
-    if (dt > 0.25) { this.sum = this.n = 0; return; } // 탭을 옮겼거나 잠깐 멈춘 것
-    this.sum += dt; this.since += dt;
+    if (dt > 0.25) {
+      this.sum = this.n = 0;
+      return;
+    } // 탭을 옮겼거나 잠깐 멈춘 것
+    this.sum += dt;
+    this.since += dt;
     if (++this.n < 30 && this.sum < 1.5) return;
-    const avg = this.sum / this.n; this.sum = this.n = 0;
+    const avg = this.sum / this.n;
+    this.sum = this.n = 0;
     if (avg < this.floor) this.floor = avg;
     const goal = Math.max(this.goal, this.floor);
     if (avg > goal * 1.12) this.slow(avg, goal);
     else {
-      this.falling = false; this.stuck = 0;
-      if (avg < goal * 1.04 && this.step) this.rest(avg); else this.calm = 0;
+      this.falling = false;
+      this.stuck = 0;
+      if (avg < goal * 1.04 && this.step) this.rest(avg);
+      else this.calm = 0;
     }
   }
 
   private slow(avg: number, goal: number) {
     this.calm = 0;
-    if (!this.falling) { this.falling = true; this.stuck = 0; this.from = { avg, step: this.step }; }
+    if (!this.falling) {
+      this.falling = true;
+      this.stuck = 0;
+      this.from = { avg, step: this.step };
+    }
     if (this.step === LAST) {
       // 끝까지 줄였는데도 거의 그대로면 그리는 크기 탓이 아니다. 되돌리고 이 빠르기를 받아들인다
-      if (this.from.step < LAST && ++this.stuck >= 2 && avg > this.from.avg * 0.9) { this.floor = avg; this.falling = false; this.stuck = 0; this.go(this.from.step); }
+      if (this.from.step < LAST && ++this.stuck >= 2 && avg > this.from.avg * 0.9) {
+        this.floor = avg;
+        this.falling = false;
+        this.stuck = 0;
+        this.go(this.from.step);
+      }
       return;
     }
     if (this.since < 4) this.wait = Math.min(90, this.wait * 2); // 올리자마자 밀렸으면 다음에는 더 오래 기다린다
@@ -67,8 +100,13 @@ export class DynamicScale {
   private rest(avg: number) {
     this.calm += avg * 30;
     if (this.calm <= this.wait) return;
-    this.calm = 0; this.since = 0; this.go(this.step - 1);
+    this.calm = 0;
+    this.since = 0;
+    this.go(this.step - 1);
   }
 
-  private go(step: number) { this.step = step; this.apply(this.scale); }
+  private go(step: number) {
+    this.step = step;
+    this.apply(this.scale);
+  }
 }

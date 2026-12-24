@@ -14,53 +14,142 @@ import { U } from './uniforms';
 const [G0, G1] = GROUND_MAPS;
 /** 대표 구도에 맞춰 놓은 물웅덩이: x, z, 긴 반지름, 짧은 반지름, 각도, 깊이 */
 const POOLS: [number, number, number, number, number, number][] = [
-  [-6.9, 5.8, 3.9, 2.0, -0.87, 1.0], [-2.6, 7.6, 1.5, 0.7, -1.2, 0.72], [-8.2, 1.2, 1.5, 0.6, -0.5, 0.72], [-4.0, 1.9, 0.9, 0.45, -0.9, 0.7], [-3.9, 5.0, 0.8, 0.35, -0.6, 0.66],
-  [-13.8, 4.6, 2.4, 0.8, -0.5, 0.76], [-13.6, 10.6, 2.0, 0.7, -0.3, 0.72], [-20.5, 6.4, 2.6, 0.9, -0.4, 0.82], [-27.5, 8.4, 2.6, 1.0, -0.2, 0.82], [-18.5, 12.2, 3.2, 0.5, 0.02, 0.7], [-31.5, 5.2, 1.8, 0.8, -0.3, 0.74], [-7.0, 12.9, 4.2, 0.42, 0.0, 0.75],
-  [-10.6, 3.4, 1.7, 0.5, -0.7, 0.7], [-5.4, 8.9, 1.2, 0.45, -1.0, 0.7], [-9.6, 9.1, 1.0, 0.5, 0.2, 0.68], [-2.9, 3.4, 0.55, 0.28, -0.4, 0.7], [-5.6, 3.3, 0.7, 0.22, -1.1, 0.68], [-16.6, 8.7, 1.9, 0.5, -0.2, 0.7], [-22.5, 10.4, 1.4, 0.6, 0.4, 0.72], [-17.5, 3.0, 1.6, 0.7, 0.9, 0.7],
-  [-24.0, 1.2, 2.4, 0.9, -0.4, 0.68], [-33.0, 12.9, 3.4, 0.4, 0.0, 0.7], [-3.0, -4.5, 2.2, 1.1, 0.9, 0.7], [-15, -6, 3, 1.3, 0.2, 0.7], [6, 3, 2.6, 1.2, 1.1, 0.7],
-  [-40.2, -2.6, 1.9, 0.7, -0.5, 0.8], [-43.0, -8.9, 1.5, 0.6, 0.9, 0.78], [-38.6, -8.6, 1.3, 0.5, -0.2, 0.76], [-35.6, -7.2, 1.7, 0.6, 0.6, 0.78], [-36.4, -2.6, 1.1, 0.5, 0.1, 0.74], // 먹거리 자리
-  [-18.3, -17.2, 1.5, 0.5, 0.95, 0.8], [-21.6, -24.6, 1.3, 0.45, 1.2, 0.8], [-23.6, -31.2, 1.6, 0.6, 1.4, 0.84], [-16.2, -12.4, 1.0, 0.36, 1.1, 0.74], [15.2, -5.3, 1.3, 0.5, -0.35, 0.82], [20.4, -6.9, 0.9, 0.4, 0.3, 0.78], // 나들목 가는 길, 달 마당
+  [-6.9, 5.8, 3.9, 2.0, -0.87, 1.0],
+  [-2.6, 7.6, 1.5, 0.7, -1.2, 0.72],
+  [-8.2, 1.2, 1.5, 0.6, -0.5, 0.72],
+  [-4.0, 1.9, 0.9, 0.45, -0.9, 0.7],
+  [-3.9, 5.0, 0.8, 0.35, -0.6, 0.66],
+  [-13.8, 4.6, 2.4, 0.8, -0.5, 0.76],
+  [-13.6, 10.6, 2.0, 0.7, -0.3, 0.72],
+  [-20.5, 6.4, 2.6, 0.9, -0.4, 0.82],
+  [-27.5, 8.4, 2.6, 1.0, -0.2, 0.82],
+  [-18.5, 12.2, 3.2, 0.5, 0.02, 0.7],
+  [-31.5, 5.2, 1.8, 0.8, -0.3, 0.74],
+  [-7.0, 12.9, 4.2, 0.42, 0.0, 0.75],
+  [-10.6, 3.4, 1.7, 0.5, -0.7, 0.7],
+  [-5.4, 8.9, 1.2, 0.45, -1.0, 0.7],
+  [-9.6, 9.1, 1.0, 0.5, 0.2, 0.68],
+  [-2.9, 3.4, 0.55, 0.28, -0.4, 0.7],
+  [-5.6, 3.3, 0.7, 0.22, -1.1, 0.68],
+  [-16.6, 8.7, 1.9, 0.5, -0.2, 0.7],
+  [-22.5, 10.4, 1.4, 0.6, 0.4, 0.72],
+  [-17.5, 3.0, 1.6, 0.7, 0.9, 0.7],
+  [-24.0, 1.2, 2.4, 0.9, -0.4, 0.68],
+  [-33.0, 12.9, 3.4, 0.4, 0.0, 0.7],
+  [-3.0, -4.5, 2.2, 1.1, 0.9, 0.7],
+  [-15, -6, 3, 1.3, 0.2, 0.7],
+  [6, 3, 2.6, 1.2, 1.1, 0.7],
+  [-40.2, -2.6, 1.9, 0.7, -0.5, 0.8],
+  [-43.0, -8.9, 1.5, 0.6, 0.9, 0.78],
+  [-38.6, -8.6, 1.3, 0.5, -0.2, 0.76],
+  [-35.6, -7.2, 1.7, 0.6, 0.6, 0.78],
+  [-36.4, -2.6, 1.1, 0.5, 0.1, 0.74], // 먹거리 자리
+  [-18.3, -17.2, 1.5, 0.5, 0.95, 0.8],
+  [-21.6, -24.6, 1.3, 0.45, 1.2, 0.8],
+  [-23.6, -31.2, 1.6, 0.6, 1.4, 0.84],
+  [-16.2, -12.4, 1.0, 0.36, 1.1, 0.74],
+  [15.2, -5.3, 1.3, 0.5, -0.35, 0.82],
+  [20.4, -6.9, 0.9, 0.4, 0.3, 0.78], // 나들목 가는 길, 달 마당
 ];
 function poolTexture(): THREE.DataTexture {
-  const w = 1480, h = 640, d = new Uint8Array(w * h), n1 = tileFbm(512, 6, 5, 77), n2 = tileFbm(512, 20, 4, 78), at = (n: Float32Array, u: number, v: number) => n[(Math.floor(v * 512) & 511) * 512 + (Math.floor(u * 512) & 511)];
+  const w = 1480,
+    h = 640,
+    d = new Uint8Array(w * h),
+    n1 = tileFbm(512, 6, 5, 77),
+    n2 = tileFbm(512, 20, 4, 78),
+    at = (n: Float32Array, u: number, v: number) => n[(Math.floor(v * 512) & 511) * 512 + (Math.floor(u * 512) & 511)];
   // 웅덩이마다 제 둘레의 칸만 본다. 모든 칸에서 모든 웅덩이를 보면 여는 데 몇 초가 더 걸린다
-  const X = (i: number) => G0.x0 + ((i + 0.5) / w) * (G0.x1 - G0.x0), Z = (j: number) => G0.z0 + ((j + 0.5) / h) * (G0.z1 - G0.z0);
-  const big = (x: number, z: number) => at(n1, x / 37, z / 37) - 0.5, small = (x: number, z: number) => at(n2, x / 23, z / 23) - 0.5, v = new Float64Array(w * h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) v[j * w + i] = 0.30 + big(X(i), Z(j)) * 0.75 + small(X(i), Z(j)) * 0.35;
-  const range = (c: number, r: number, a: number, b: number, n: number) => [Math.max(0, Math.floor(((c - r - a) / (b - a)) * n) - 1), Math.min(n - 1, Math.ceil(((c + r - a) / (b - a)) * n) + 1)];
+  const X = (i: number) => G0.x0 + ((i + 0.5) / w) * (G0.x1 - G0.x0),
+    Z = (j: number) => G0.z0 + ((j + 0.5) / h) * (G0.z1 - G0.z0);
+  const big = (x: number, z: number) => at(n1, x / 37, z / 37) - 0.5,
+    small = (x: number, z: number) => at(n2, x / 23, z / 23) - 0.5,
+    v = new Float64Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) v[j * w + i] = 0.3 + big(X(i), Z(j)) * 0.75 + small(X(i), Z(j)) * 0.35;
+  const range = (c: number, r: number, a: number, b: number, n: number) => [
+    Math.max(0, Math.floor(((c - r - a) / (b - a)) * n) - 1),
+    Math.min(n - 1, Math.ceil(((c + r - a) / (b - a)) * n) + 1),
+  ];
   for (const [px, pz, ra, rb, r, dep] of POOLS) {
-    const c = Math.cos(r), s = Math.sin(r), reach = 2.2 * Math.max(ra, rb), [i0, i1] = range(px, reach, G0.x0, G0.x1, w), [j0, j1] = range(pz, reach, G0.z0, G0.z1, h);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const x = X(i), z = Z(j), dx = x - px, dz = z - pz, q = Math.hypot((dx * c - dz * s) / ra, (dx * s + dz * c) / rb), k = j * w + i;
-      if (q < 2.2) v[k] = Math.max(v[k], dep * (1.05 - q * 0.62) + big(x, z) * 0.95 + small(x, z) * 0.75);
-    }
+    const c = Math.cos(r),
+      s = Math.sin(r),
+      reach = 2.2 * Math.max(ra, rb),
+      [i0, i1] = range(px, reach, G0.x0, G0.x1, w),
+      [j0, j1] = range(pz, reach, G0.z0, G0.z1, h);
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const x = X(i),
+          z = Z(j),
+          dx = x - px,
+          dz = z - pz,
+          q = Math.hypot((dx * c - dz * s) / ra, (dx * s + dz * c) / rb),
+          k = j * w + i;
+        if (q < 2.2) v[k] = Math.max(v[k], dep * (1.05 - q * 0.62) + big(x, z) * 0.95 + small(x, z) * 0.75);
+      }
   }
-  for (let j = 0; j < h; j++) { const bike = Z(j) > SHORE.bikeZ0 && Z(j) < SHORE.bikeZ1 ? 0.1 : 0; for (let i = 0; i < w; i++) d[j * w + i] = Math.max(0, Math.min(255, (v[j * w + i] - bike) * 255)); }
-  const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  for (let j = 0; j < h; j++) {
+    const bike = Z(j) > SHORE.bikeZ0 && Z(j) < SHORE.bikeZ1 ? 0.1 : 0;
+    for (let i = 0; i < w; i++) d[j * w + i] = Math.max(0, Math.min(255, (v[j * w + i] - bike) * 255));
+  }
+  const t = new THREE.DataTexture(d, w, h, THREE.RedFormat);
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
 }
 /** 바닥 구역까지의 거리 지도 */
-export function zoneTexture(): THREE.DataTexture { const { data, w, h } = zoneMap(), t = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+export function zoneTexture(): THREE.DataTexture {
+  const { data, w, h } = zoneMap(),
+    t = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, w, h);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 /** 갈래별로 모은 바닥 빛 → RGBA 두 장 */
 export function lightMaps(raw: Uint8Array, i: number): [THREE.DataTexture, THREE.DataTexture] {
   const [w, h] = mapSize(GROUND_MAPS[i]);
-  return split(raw).map((d) => { const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }) as [THREE.DataTexture, THREE.DataTexture];
+  return split(raw).map((d) => {
+    const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, w, h);
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }) as [THREE.DataTexture, THREE.DataTexture];
 }
 const v4 = (m: (typeof GROUND_MAPS)[number]) => `vec4(${[m.x0, m.z0, m.x1 - m.x0, m.z1 - m.z0].map((v) => v.toFixed(3)).join(',')})`;
 
 export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], zone: THREE.Texture, taps: number): THREE.Mesh {
   const g = new THREE.PlaneGeometry(900, 620).rotateX(-Math.PI / 2).translate(-150, 0, SHORE.edgeZ - 310);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    name: 'ground', defines: { TAPS: taps },
-    uniforms: { ...U, ...mirror.uniforms, uSite: { value: new THREE.Matrix4().makeRotationY(SITE_ROT) }, tPool: { value: poolTexture() }, tZone: { value: zone }, tA0: { value: maps[0][0] }, tA1: { value: maps[0][1] }, tB0: { value: maps[1][0] }, tB1: { value: maps[1][1] },
-      tMark: { value: bikeMark() }, tFd: { value: tex('floor_d', true) }, tFn: { value: tex('floor_n') }, tAd: { value: tex('asphalt_d', true) }, tAn: { value: tex('asphalt_n') } },
-    vertexShader: `${SITE_VERT} varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `${COMMON}${MIRROR_GLSL}
+  const m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      name: 'ground',
+      defines: { TAPS: taps },
+      uniforms: {
+        ...U,
+        ...mirror.uniforms,
+        uSite: { value: new THREE.Matrix4().makeRotationY(SITE_ROT) },
+        tPool: { value: poolTexture() },
+        tZone: { value: zone },
+        tA0: { value: maps[0][0] },
+        tA1: { value: maps[0][1] },
+        tB0: { value: maps[1][0] },
+        tB1: { value: maps[1][1] },
+        tMark: { value: bikeMark() },
+        tFd: { value: tex('floor_d', true) },
+        tFn: { value: tex('floor_n') },
+        tAd: { value: tex('asphalt_d', true) },
+        tAn: { value: tex('asphalt_n') },
+      },
+      vertexShader: `${SITE_VERT} varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `${COMMON}${MIRROR_GLSL}
     varying vec3 vP; uniform sampler2D tPool, tZone, tMark, tA0, tA1, tB0, tB1, tFd, tFn, tAd, tAn;
     float aaLine(float d, float w, float fw){ return clamp((w-d)/fw+.5,0.,1.); }
     /** 반코트의 흰 줄과 색. q는 엔드라인 한가운데가 원점이고 +y가 하프라인 쪽 */
     float courtLines(vec2 q, float px, out float key){
       float X=abs(q.x), w=.028; vec2 rim=vec2(0.,1.575); float r=length(q-rim), l=0.; key=step(X,2.45)*step(0.,q.y)*step(q.y,5.8);
-      bool inn=X<7.05&&q.y>-.05&&q.y<${f1(COURT.d+0.05)}; if(!inn) return 0.;
+      bool inn=X<7.05&&q.y>-.05&&q.y<${f1(COURT.d + 0.05)}; if(!inn) return 0.;
       l=max(aaLine(abs(X-7.),w,px),max(aaLine(abs(q.y),w,px),aaLine(abs(q.y-${f1(COURT.d)}),w,px)));
       l=max(l,step(q.y,5.83)*aaLine(abs(X-2.45),w,px)); l=max(l,step(X,2.48)*aaLine(abs(q.y-5.8),w,px)); l=max(l,step(5.8,q.y)*aaLine(abs(length(q-vec2(0.,5.8))-1.8),w,px));
       l=max(l,q.y<2.99?aaLine(abs(X-6.1),w,px):aaLine(abs(r-6.26),w,px)); l=max(l,step(1.575,q.y)*aaLine(abs(r-1.25),w,px)); return l; }
@@ -144,8 +233,11 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], zone: 
       amt=min(amt,1.);  col=mix(col*(1.-F*amt),col*.55*(1.-F),water)+refl*F*amt;
       gl_FragColor=vec4(haze(col,ds),ds);
     }`,
-  }));
+    }),
+  );
   m.name = 'ground';
   return m;
 }
-function f1(n: number) { return n.toFixed(3); }
+function f1(n: number) {
+  return n.toFixed(3);
+}
