@@ -46,6 +46,9 @@ void main(){
     N=normalize(T*inv*nm.x+B*inv*nm.y+N0*max(nm.z,.2));
     } else rough=clamp(uRough+uRoughMap.x,.04,1.);
   #endif
+  #ifdef TURF
+    { float a=texture2D(uCloudTex,vP.xz*.21).b, b=texture2D(uCloudTex,vP.xz*1.7).a, c=texture2D(uCloudTex,vP.xz*.031).g; alb=mix(mix(vec3(.085,.075,.046),vec3(.052,.060,.034),texture2D(uCloudTex,vP.xz*.013).r),mix(vec3(.040,.062,.018),vec3(.115,.095,.042),smoothstep(.34,.66,a*.55+c*.45)),.6*smoothstep(-84.,-52.,vP.x)*(1.-smoothstep(26.,58.,vP.x)))*(.45+1.1*b); }
+  #endif
   #ifdef TILES
     { vec2 q=vUv2/.6, f=(.5-abs(fract(q)-.5))*.6, w=fwidth(vUv2)+1e-4; alb*=(.93+.1*hash12(floor(q)))*(1.-.5*max(clamp((.003-f.x)/w.x+.5,0.,1.)*min(1.,.006/w.x),clamp((.003-f.y)/w.y+.5,0.,1.)*min(1.,.006/w.y))); }
   #endif
@@ -93,7 +96,7 @@ void main(){
   gl_FragColor=vec4(haze(c,dist),dist);
 }`;
 
-interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; ribs?: boolean; tiles?: boolean; double?: boolean }
+interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; turf?: boolean; ribs?: boolean; tiles?: boolean; double?: boolean }
 const DEFS: Partial<Record<MatKey, Def>> = {
   steel: { map: 'floor', avg: 0x565654, scale: 0.45, bump: 0.25, rough: 0.48, roughMap: [0, 0.25], metal: 0.1, grime: 0.3, detail: 0.4 },
   conc: { map: 'wall', avg: 0x8d8570, scale: 0.4, bump: 0.8, rough: 0.8, roughMap: [0, 0.3], grime: 0.6, detail: 0.8, formwork: true },
@@ -108,6 +111,7 @@ const DEFS: Partial<Record<MatKey, Def>> = {
   bark: { map: 'bark', avg: 0x42362a, scale: 0.8, bump: 1.4, rough: 0.8, roughMap: [0, 0.3], grime: 0.2, detail: 1 },
   leaf: { rough: 1, grime: 0.2, double: true, sway: true, matte: true },
   cloth: { map: 'floor', avg: 0x565654, scale: 1.4, bump: 0.15, rough: 0.95, grime: 0.25, detail: 0.2, matte: true },
+  turf: { rough: 1, matte: true, turf: true },
   sign: { rough: 0.4, grime: 0.06, sign: true },
 };
 const cache = new Map<string, THREE.Texture>();
@@ -129,6 +133,7 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   if (d.tiles) defines.TILES = 1;
   if (d.ribs) defines.RIBS = 1;
   if (d.matte) defines.MATTE = 1;
+  if (d.turf) defines.TURF = 1;
   if (d.sway) defines.SWAY = 1;
   if (d.sign) { defines.SIGN = 1; u.tD.value = signTex; }
   return new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT, fragmentShader: FRAG, side: d.double ? THREE.DoubleSide : THREE.FrontSide, name: k });

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { signUv } from './signs';
 
-export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow';
+export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow' | 'turf';
 /** 켜지는 시점이 같은 발광체 묶음. 순서는 셰이더의 uGlow와 같다. */
 export const GLOW = { store: 0, park: 1, orange: 2, green: 3, road: 4, train: 5, always: 6, flash: 7 } as const;
 /** prims: 면 조각마다 [색인 시작, 정점 시작, 가로 칸 수 | 세로 칸 수 << 16]. 멀리 있는 작은 조각을 빼고 그릴 때 쓴다. */
@@ -83,6 +83,24 @@ export class Geo {
     }, o);
     if (caps) for (const [r, yy, up] of [[r1, y + h, 1], [r0, y, -1]] as const) if (r > 0.001)
       this.grid(n, 1, (u, v) => { const a = -u * Math.PI * 2 * up, q = r * (1 - v); return [V(x + Math.cos(a) * q, yy, z + Math.sin(a) * q), V(0, up, 0), Math.cos(a) * q, Math.sin(a) * q]; }, o);
+  }
+  /** 모서리를 둥글린 상자. y는 밑면 높이, r은 세로 모서리, c는 윗면 가장자리를 깎는 폭 */
+  rbox(w: number, h: number, d: number, x: number, y: number, z: number, r = 0.04, o: Opt = {}, c = Math.min(r, h / 3), n = 4) {
+    const p: [number, number, number, number][] = [], s = (o.seg ?? this.seg) * this.coarse, X = w / 2 - r, Z = d / 2 - r;
+    for (let q = 0; q <= 4; q++) {
+      const m = -(q + 0.5) * 1.5708, sx = Math.sign(Math.cos(m)), sz = Math.sign(Math.sin(m)), at = (a: number): [number, number, number, number] => [sx * X + Math.cos(a) * r, sz * Z + Math.sin(a) * r, Math.cos(a), Math.sin(a)], first = at(-q * 1.5708);
+      if (q) { const l = p[p.length - 1], k = Math.min(40, Math.ceil(Math.hypot(first[0] - l[0], first[1] - l[1]) / s)); for (let i = 1; i < k; i++) p.push([l[0] + ((first[0] - l[0]) * i) / k, l[1] + ((first[1] - l[1]) * i) / k, l[2], l[3]]); }
+      if (q === 4) { p.push(first); break; } for (let i = 0; i <= n; i++) p.push(at((-q - i / n) * 1.5708));
+    }
+    const nv = Math.max(1, Math.ceil((h - c) / s)), rows: [number, number, number][] = Array.from({ length: nv + 1 }, (_, i) => [((h - c) * i) / nv, 0, 0]); if (c > 0) for (let k = 1; k <= 3; k++) { const t = (k / 3) * 1.5708; rows.push([h - c + c * Math.sin(t), c * (1 - Math.cos(t)), Math.sin(t)]); }
+    let L = 0; const len = p.map((q, i) => (i ? (L += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1])) : 0)), inner = Math.min(c, r + Math.min(X, Z));
+    this.grid(p.length - 1, rows.length - 1, (u, v) => { const i = Math.round(u * (p.length - 1)), q = p[i], [yy, ins, ny] = rows[Math.round(v * (rows.length - 1))], f = Math.sqrt(Math.max(0, 1 - ny * ny)); return [V(x + q[0] - q[2] * ins, y + yy, z + q[1] - q[3] * ins), V(q[2] * f, ny, q[3] * f), len[i], yy]; }, o);
+    for (const up of [1, -1]) this.grid(p.length - 1, 1, (u, v) => { const i = Math.round(u * (p.length - 1)), q = p[up > 0 ? i : p.length - 1 - i], e = up > 0 ? inner : 0, k = 1 - v; return [V(x + (q[0] - q[2] * e) * k, up > 0 ? y + h : y, z + (q[1] - q[3] * e) * k), V(0, up, 0), q[0] * k, q[1] * k]; }, o);
+  }
+  /** 옆모습(z,y 점들, 반시계)을 x축으로 뽑은 덩어리 */
+  prism(prof: [number, number][], w: number, x: number, o: Opt = {}) {
+    const n = prof.length; for (let i = 0; i < n; i++) { const [z0, y0] = prof[i], [z1, y1] = prof[(i + 1) % n]; this.quad(V(x + w / 2, y0, z0), V(x + w / 2, y1, z1), V(x - w / 2, y1, z1), V(x - w / 2, y0, z0), o); }
+    const cz = prof.reduce((a, q) => a + q[0], 0) / n, cy = prof.reduce((a, q) => a + q[1], 0) / n; for (const s of [1, -1]) this.grid(n, 1, (u, v) => { const i = Math.round(u * n) % n, q = prof[s > 0 ? i : (n - i) % n], k = 1 - v; return [V(x + (s * w) / 2, cy + (q[1] - cy) * k, cz + (q[0] - cz) * k), V(s, 0, 0), q[0] * k, q[1] * k]; }, o);
   }
   /** 점들을 잇는 둥근 관 */
   tube(pts: THREE.Vector3[], r: number, n = 8, o: Opt = {}) {

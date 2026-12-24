@@ -1,6 +1,6 @@
 export interface Params { view: number | null; time: number | null; train: number | null; clock: number | null; still: boolean; fx: boolean; quality: string | null; cam: number[] | null; perf: boolean; msaa: number | null; scale: number | null }
 /** 주소 매개변수. 지정하지 않은 값은 null.
- *  view=1..6 고정 시점, time=분(3..50), train=0..1 전동차를 세울 자리, clock=장면 시계(초), still=1 한 장만 그리고 멈춤,
+ *  view=1..11 고정 시점, time=분(3..50), train=0..1 전동차를 세울 자리, clock=장면 시계(초), still=1 한 장만 그리고 멈춤,
  *  fx=0 후처리 끄기, quality=high|medium|low, cam=x,y,z,시선x,y,z,세로화각 (개발용, 현장 좌표),
  *  perf=1 여섯 시점의 GPU 시간을 재서 콘솔에 표로 찍는다. msaa=0|2|4 와 scale=배율 은 설정을 바꿔 가며 견줄 때 쓴다 */
 export function parseParams(search: string): Params {

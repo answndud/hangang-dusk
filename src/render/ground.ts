@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SHORE, SITE_ROT } from '../world/layout';
 import { GROUND_MAPS, mapSize } from '../world/static';
+import { COURT, RUBBER, zoneMap } from '../world/zones';
 import { tileFbm } from '../core/rng';
 import { COMMON, SITE_VERT } from './glsl';
 import { MIRROR_GLSL, type Mirror } from './mirror';
@@ -16,6 +17,7 @@ const POOLS: [number, number, number, number, number, number][] = [
   [-13.8, 4.6, 2.4, 0.8, -0.5, 0.76], [-13.6, 10.6, 2.0, 0.7, -0.3, 0.72], [-20.5, 6.4, 2.6, 0.9, -0.4, 0.82], [-27.5, 8.4, 2.6, 1.0, -0.2, 0.82], [-18.5, 12.2, 3.2, 0.5, 0.02, 0.7], [-31.5, 5.2, 1.8, 0.8, -0.3, 0.74], [-7.0, 12.9, 4.2, 0.42, 0.0, 0.75],
   [-10.6, 3.4, 1.7, 0.5, -0.7, 0.7], [-5.4, 8.9, 1.2, 0.45, -1.0, 0.7], [-9.6, 9.1, 1.0, 0.5, 0.2, 0.68], [-2.9, 3.4, 0.55, 0.28, -0.4, 0.7], [-5.6, 3.3, 0.7, 0.22, -1.1, 0.68], [-16.6, 8.7, 1.9, 0.5, -0.2, 0.7], [-22.5, 10.4, 1.4, 0.6, 0.4, 0.72], [-17.5, 3.0, 1.6, 0.7, 0.9, 0.7],
   [-24.0, 1.2, 2.4, 0.9, -0.4, 0.68], [-33.0, 12.9, 3.4, 0.4, 0.0, 0.7], [-3.0, -4.5, 2.2, 1.1, 0.9, 0.7], [-15, -6, 3, 1.3, 0.2, 0.7], [6, 3, 2.6, 1.2, 1.1, 0.7],
+  [-40.2, -2.6, 1.9, 0.7, -0.5, 0.8], [-43.0, -8.9, 1.5, 0.6, 0.9, 0.78], [-38.6, -8.6, 1.3, 0.5, -0.2, 0.76], [-35.6, -7.2, 1.7, 0.6, 0.6, 0.78], [-36.4, -2.6, 1.1, 0.5, 0.1, 0.74], // 먹거리 자리
 ];
 function poolTexture(): THREE.DataTexture {
   const w = 1480, h = 640, d = new Uint8Array(w * h), n1 = tileFbm(512, 6, 5, 77), n2 = tileFbm(512, 20, 4, 78), at = (n: Float32Array, u: number, v: number) => n[(Math.floor(v * 512) & 511) * 512 + (Math.floor(u * 512) & 511)];
@@ -28,6 +30,8 @@ function poolTexture(): THREE.DataTexture {
   }
   const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
+/** 바닥 구역까지의 거리 지도 */
+export function zoneTexture(): THREE.DataTexture { const { data, w, h } = zoneMap(), t = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 /** 구운 바닥 빛 8채널 → RGBA 두 장 */
 export function lightMaps(raw: Uint8Array, i: number): [THREE.DataTexture, THREE.DataTexture] {
   const [w, h] = mapSize(GROUND_MAPS[i]);
@@ -35,16 +39,23 @@ export function lightMaps(raw: Uint8Array, i: number): [THREE.DataTexture, THREE
 }
 const v4 = (m: (typeof GROUND_MAPS)[number]) => `vec4(${[m.x0, m.z0, m.x1 - m.x0, m.z1 - m.z0].map((v) => v.toFixed(3)).join(',')})`;
 
-export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: number): THREE.Mesh {
+export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], zone: THREE.Texture, taps: number): THREE.Mesh {
   const g = new THREE.PlaneGeometry(900, 620).rotateX(-Math.PI / 2).translate(-150, 0, SHORE.edgeZ - 310);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     name: 'ground', defines: { TAPS: taps },
-    uniforms: { ...U, ...mirror.uniforms, uSite: { value: new THREE.Matrix4().makeRotationY(SITE_ROT) }, tPool: { value: poolTexture() }, tA0: { value: maps[0][0] }, tA1: { value: maps[0][1] }, tB0: { value: maps[1][0] }, tB1: { value: maps[1][1] },
+    uniforms: { ...U, ...mirror.uniforms, uSite: { value: new THREE.Matrix4().makeRotationY(SITE_ROT) }, tPool: { value: poolTexture() }, tZone: { value: zone }, tA0: { value: maps[0][0] }, tA1: { value: maps[0][1] }, tB0: { value: maps[1][0] }, tB1: { value: maps[1][1] },
       tMark: { value: bikeMark() }, tFd: { value: tex('floor_d', true) }, tFn: { value: tex('floor_n') }, tAd: { value: tex('asphalt_d', true) }, tAn: { value: tex('asphalt_n') } },
     vertexShader: `${SITE_VERT} varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `${COMMON}${MIRROR_GLSL}
-    varying vec3 vP; uniform sampler2D tPool, tMark, tA0, tA1, tB0, tB1, tFd, tFn, tAd, tAn;
+    varying vec3 vP; uniform sampler2D tPool, tZone, tMark, tA0, tA1, tB0, tB1, tFd, tFn, tAd, tAn;
     float aaLine(float d, float w, float fw){ return clamp((w-d)/fw+.5,0.,1.); }
+    /** 반코트의 흰 줄과 색. q는 엔드라인 한가운데가 원점이고 +y가 하프라인 쪽 */
+    float courtLines(vec2 q, float px, out float key){
+      float X=abs(q.x), w=.028; vec2 rim=vec2(0.,1.575); float r=length(q-rim), l=0.; key=step(X,2.45)*step(0.,q.y)*step(q.y,5.8);
+      bool inn=X<7.05&&q.y>-.05&&q.y<${f1(COURT.d+0.05)}; if(!inn) return 0.;
+      l=max(aaLine(abs(X-7.),w,px),max(aaLine(abs(q.y),w,px),aaLine(abs(q.y-${f1(COURT.d)}),w,px)));
+      l=max(l,step(q.y,5.83)*aaLine(abs(X-2.45),w,px)); l=max(l,step(X,2.48)*aaLine(abs(q.y-5.8),w,px)); l=max(l,step(5.8,q.y)*aaLine(abs(length(q-vec2(0.,5.8))-1.8),w,px));
+      l=max(l,q.y<2.99?aaLine(abs(X-6.1),w,px):aaLine(abs(r-6.26),w,px)); l=max(l,step(1.575,q.y)*aaLine(abs(r-1.25),w,px)); return l; }
     void main(){
       vec3 V=uCam-vP; float ds=length(V); V/=ds; vec2 p=vP.xz; vec2 fw2=fwidth(p); float px=max(fw2.x,fw2.y)+1e-5;
       vec4 n1=texture2D(uCloudTex,p*.031), n2=texture2D(uCloudTex,p*.21+.3), n3=texture2D(uCloudTex,p*1.7);
@@ -80,9 +91,25 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
           float tj=aaLine(min(te.x,te.y),.002,px); alb=vec3(.33,.215,.035)*(.55+.55*hash12(floor(tb)+2.))*(.72+.5*n1.g)*mix(.75,1.,smoothstep(.35,.5,n3.a)); alb*=1.-.5*tj; low=-.03+(1.-up)*.03; slope=(bar*.0+(texture2D(tFn,p*1.1).xy*2.-1.)*.25+vec2(0.,bar.y)*step(.24,abs(bar.y))*(1.-stop)*fine)*near; micro=.13; }
         float gz=p.y-13.44; if(abs(gz)<.14){ float bar=step(.45,fract(p.x/.032))*fine+.55*(1.-fine), fr=step(.115,abs(gz)); vec2 pj=abs(fract(p.x)-.5)*vec2(1.); float g0=max(max(bar*step(abs(fract(gz/.115)-.5),.42),fr),step(.488,pj.x)); alb=mix(vec3(.006),vec3(.085,.087,.09),g0); low=mix(-.4,-.05,g0); micro=.16; film=.35*g0; slope*=.3; }
       }
-      // 광장 바깥: 젖은 잔디와 흙
-      float gd=max(max(-38.-p.y,(-120.-p.x)*step(p.y,13.)),p.x-52.)+(n2.a-.5)*1.2+(n1.r-.5)*3.; float grass=p.y>12.6?0.:clamp(gd/max(px*1.5,.05)+.5,0.,1.);
-      if(grass>0.){ vec3 gc=mix(vec3(.040,.043,.020),vec3(.070,.058,.030),smoothstep(.35,.65,n2.b))*(.55+.9*n3.a); alb=mix(alb,gc,grass); film=mix(film,.12,grass); low=mix(low,-.12,grass); slope*=1.-grass; micro=mix(micro,.3,grass); }
+      // 다리 밑은 비가 들이치지 않아 덜 젖었다
+      float under=smoothstep(-111.5,-107.,p.x)*smoothstep(-83.,-87.5,p.x+(n1.g-.5)*7.)*step(p.y,13.); pool-=under*.22; film*=1.-under*.35;
+      // 구역: 고무 바닥, 산책길, 화단, 잔디
+      vec4 zn=in0?(texture2D(tZone,pu)-.5)*4.:vec4(-2.); float zp=clamp(zn.g/px+.5,0.,1.), zr=clamp(zn.b/px+.5,0.,1.), zb=clamp((zn.a+(n2.a-.5)*.10)/px+.5,0.,1.);
+      if(zp>0.){ // 물이 빠지는 자갈 콘크리트: 잔돌이 드러난 따뜻한 회색. 가장자리에 화강석 경계
+        vec2 g=p/.016; vec2 gi=floor(g); float gr=hash12(gi+5.), gd2=length(fract(g)-.5+(hash22(gi)-.5)*.3); vec3 pc=mix(vec3(.105,.092,.077),vec3(.205,.180,.148),gr*gr)*(1.-.35*smoothstep(.34,.5,gd2)*fine); pc=mix(vec3(.128,.114,.096),pc,fine)*(.72+.56*n1.g)*(.86+.28*n2.a);
+        float ed=aaLine(zn.g,.11,px)*step(-.02,zn.g), ej=aaLine(abs(fract((p.x+p.y*.6)/.98)-.5)*.98,.006,px); pc=mix(pc,vec3(.155,.153,.150)*(.75+.5*n3.a)*(1.-.5*ej),ed);
+        alb=mix(alb,pc,zp); slope=mix(slope,((hash22(gi+3.)-.5)*.10*fine+(texture2D(tFn,p*.9).xy*2.-1.)*.22)*near,zp); micro=mix(micro,.15,zp); film=mix(film,.34+.5*smoothstep(.38,.66,n2.b*.5+n1.r*.5),zp); low=mix(low,ed*-.05,zp); }
+      if(zr>0.){ // 우레탄 코트와 운동 자리
+        vec3 rc; float lines=0.; if(p.x<-86.){ float key; lines=courtLines(vec2(p.x-(${f1(COURT.x)}),p.y-(${f1(COURT.z)})),px,key); bool play=abs(p.x-(${f1(COURT.x)}))<7.&&p.y>${f1(COURT.z)}&&p.y<${f1(COURT.z + COURT.d)}; rc=play?mix(vec3(.022,.082,.098),vec3(.150,.062,.030),key):vec3(.030,.052,.046); }
+        else { rc=mix(vec3(.115,.047,.030),vec3(.128,.092,.040),smoothstep(-.02,.02,length((p-vec2(${f1(RUBBER[1][0] + 2.2)},${f1(RUBBER[1][1])}))*vec2(.8,1.))-2.4)); rc*=.7+.75*step(.72,hash12(floor(p/.012)))*fine+.25*(1.-fine); }
+        rc*=(.78+.44*n1.g)*(.90+.2*n2.a); float worn=smoothstep(.62,.40,n3.a*.55+n2.g*.45); rc=mix(rc,vec3(.36,.36,.34),lines*(.62+.38*worn));
+        alb=mix(alb,rc,zr); slope=mix(slope,((texture2D(tAn,p*1.6).xy*2.-1.)*.16)*near,zr); micro=mix(micro,.115,zr); film=mix(film,.45+.45*smoothstep(.40,.62,n2.b*.6+n1.r*.4),zr); low=mix(low,.0,zr); }
+      if(zb>0.){ vec3 sc=mix(vec3(.030,.021,.015),vec3(.066,.046,.031),n3.a)*(.7+.6*n2.b); alb=mix(alb,sc,zb); film=mix(film,.16,zb); low=mix(low,-.2,zb); micro=mix(micro,.3,zb); slope=mix(slope,(n3.rg-.5)*.7*near,zb); }
+      float gd=max(max(-38.-p.y,(-120.-p.x)*step(p.y,13.)),p.x-52.)+(n2.a-.5)*1.2+(n1.r-.5)*3.; if(in0) gd=max(zn.r,min(gd,-max(max(zn.g,zn.b),zn.a)));
+      float curb=in0?aaLine(abs(zn.r+.05),.05,px)*step(p.y,12.6)*(1.-zb):0.; if(curb>0.){ alb=mix(alb,vec3(.120,.118,.115)*(.7+.6*n3.a),curb); low=mix(low,-.12,curb); film=mix(film,.45,curb); }
+      // 젖은 잔디: 짙은 풀색과 마른 잎, 밟혀서 드러난 흙
+      float grass=p.y>12.6?0.:clamp((gd-(in0?0.:0.)+(n3.b-.5)*.07)/max(px*1.3,.03)+.5,0.,1.);
+      if(grass>0.){ float bare=smoothstep(.60,.72,n2.g*.6+n1.b*.4), dryg=smoothstep(.36,.66,n2.b*.55+n1.a*.45); vec3 gc=mix(vec3(.042,.063,.018),vec3(.108,.092,.038),dryg)*(.42+1.15*n3.a)*(.75+.5*n3.r); gc=mix(gc,vec3(.046,.034,.023)*(.7+.6*n3.a),bare*.65); alb=mix(alb,gc,grass); film=mix(film,.13+.25*bare,grass); low=mix(low,-.13+bare*.06,grass); slope=mix(slope,(n3.gb-.5)*.55*near,grass); micro=mix(micro,.3,grass); }
       // 맨홀 뚜껑 셋
       for(int i=0;i<3;i++){ vec2 mc=i==0?vec2(-9.6,9.9):i==1?vec2(-30.2,2.2):vec2(-49.,15.2); vec2 q=p-mc; float r=length(q); if(r<.40){ vec2 k=fract(q/.06)-.5; float tread=(1.-smoothstep(.16,.26,min(abs(k.x+k.y),abs(k.x-k.y))))*fine; float ring=aaLine(abs(r-.335),.008,px), rim=smoothstep(.375,.385,r); alb=mix(vec3(.060,.056,.054)*(.7+.6*n3.g),vec3(.10,.097,.092),rim)*(1.-.8*ring); low=.02*(1.-tread)-.04; slope=k*.25*fine*(1.-rim); micro=.14; film=.7; } }
       // 젖어 달라붙은 버들잎

@@ -12,7 +12,7 @@ export const UNLIT: ReadonlySet<MatKey> = new Set<MatKey>(['glow', 'glass']);
 
 /** 바닥 빛지도: 넓은 구역과 편의점 앞마당 두 장. 현장 좌표 범위와 칸 크기 */
 export const GROUND_MAPS = [
-  { x0: -125, x1: 60, z0: -60, z1: SHORE.edgeZ, cell: 0.32 },
+  { x0: -125, x1: 60, z0: -60, z1: SHORE.edgeZ, cell: 0.2 },
   { x0: -46, x1: -22, z0: -4, z1: 18, cell: 0.07 },
 ] as const;
 export const mapSize = (m: (typeof GROUND_MAPS)[number]) => [Math.round((m.x1 - m.x0) / m.cell), Math.round((m.z1 - m.z0) / m.cell)] as const;

@@ -5,7 +5,8 @@ import { Walker } from './core/walker';
 import { loadStatic } from './render/assemble';
 import { Eye } from './render/batch';
 import { DynamicScale } from './render/dynamic';
-import { createGround, lightMaps } from './render/ground';
+import { Foliage } from './render/foliage';
+import { createGround, lightMaps, zoneTexture } from './render/ground';
 import { setSignTexture } from './render/materials';
 import { Mirror } from './render/mirror';
 import type { Marks } from './render/perf';
@@ -45,10 +46,11 @@ async function start() {
   const view = new Viewpoint(), flow = new Flow(params.time ?? 15), camera = new THREE.PerspectiveCamera(43.5, 1, 0.08, 9000);
   let quality: Quality = params.quality && params.quality in QUALITY ? (params.quality as Quality) : params.still ? 'high' : 'medium', q = QUALITY[quality];
   const msaa = (n: number) => params.msaa ?? n, gm = new Mirror(0, q.gm, msaa(q.gmsaa), (_, z) => z < SHORE.edgeZ), wm = new Mirror(WATER_Y, q.wm, 0, (_, z) => z > SHORE.edgeZ);
-  const ground = createGround(gm, raw.map((r, i) => lightMaps(r, i)), q.taps), water = createWater(wm, waveTexture(), q.taps), hide: THREE.Object3D[] = [ground, water]; site.add(ground, water);
+  const maps = raw.map((r, i) => lightMaps(r, i)), zone = zoneTexture(), foliage = new Foliage(maps[0], zone); site.add(foliage.group);
+  const ground = createGround(gm, maps, zone, q.taps), water = createWater(wm, waveTexture(), q.taps), hide: THREE.Object3D[] = [ground, water]; site.add(ground, water);
   const post = new Post(msaa(q.msaa)); post.setEffects(params.fx); scene.updateMatrixWorld(true);
 
-  const eye = new Eye(), look = (cam: THREE.PerspectiveCamera, height: number, cut: number) => { U.uViewH.value = height; eye.set(cam, height, cut, U.uSiteInv.value, site.matrixWorld); lookStatic(eye); traffic.look(eye); };
+  const eye = new Eye(), look = (cam: THREE.PerspectiveCamera, height: number, cut: number) => { U.uViewH.value = height; eye.set(cam, height, cut, U.uSiteInv.value, site.matrixWorld); lookStatic(eye); traffic.look(eye); foliage.look(eye, cut === CUT[0]); };
   const lookGm = (c: THREE.PerspectiveCamera, h: number) => look(c, h, CUT[1]), lookWm = (c: THREE.PerspectiveCamera, h: number) => look(c, h, CUT[2]);
   const dynamic = new DynamicScale(1 / q.fps, () => resize());
   /** 화면에 내보내는 크기와 장면을 그리는 크기는 따로다. 장면을 조금 작게 그리고 후처리에서 또렷하게 키운다. */
@@ -63,7 +65,7 @@ async function start() {
     view.apply(camera); U.uCam.value.copy(camera.position).applyMatrix4(U.uSiteInv.value);
     mark(0, true); gm.render(renderer, scene, camera, hide, lookGm); mark(0, false); // 바닥이나 강이 화면에 없으면 거울도 건너뛴다
     mark(1, true); wm.render(renderer, scene, camera, hide, lookWm); mark(1, false);
-    mark(2, true); look(camera, post.rt.height, CUT[0]); renderer.setRenderTarget(post.rt); renderer.render(scene, camera); mark(2, false);
+    mark(2, true); foliage.place(view.pos.x, view.pos.z, view.yaw); look(camera, post.rt.height, CUT[0]); renderer.setRenderTarget(post.rt); renderer.render(scene, camera); mark(2, false);
     mark(3, true); post.render(renderer, dt); mark(3, false);
   };
   let shown = -1; const light = (m: number, step: number) => { if (Math.abs(m - shown) < step) return; shown = m; applyEvening(evening(m, lutData)); };

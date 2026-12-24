@@ -58,7 +58,12 @@ export const VIEWS: Record<number, View> = {
   1: { name: '대표 구도', pos: [0, EYE, 0], look: [-100 * Math.cos(mainDir), EYE + 10.6, 100 * Math.sin(mainDir)], fov: 43.5 },
   2: { name: '물웅덩이 반사', pos: [-3.5, 0.5, 2.6], look: [-100 * Math.cos(mainDir), 1.2, 100 * Math.sin(mainDir)], fov: 43.5 },
   3: { name: '교각 올려다보기', pos: [-74, EYE, 17.4], look: [-101, 19.5, 58], fov: 60 },
-  4: { name: '편의점 정면', pos: [-31.5, EYE, 11.2], look: [-45, 2.4, 8.2], fov: 43.5 },
+  4: { name: '편의점 정면', pos: [-32.4, EYE, 8.9], look: [-45, 2.3, 8.1], fov: 43.5 },
   5: { name: '라면 조리기와 테이블', pos: [-35.4, 1.5, 8.6], look: [-42.6, 1.95, 13.0], fov: 43.5 },
   6: { name: '난간에서 본 강', pos: [-18, EYE, 18.0], look: [-60, 3.2, 160], fov: 43.5 },
+  7: { name: '먹거리 자리', pos: [-32.4, EYE, -2.0], look: [-42.8, 1.85, -8.0], fov: 43.5 },
+  8: { name: '다리 아래 쉼터', pos: [-105.2, EYE, 2.2], look: [-88.4, 2.5, -11], fov: 43.5 },
+  9: { name: '나들목 가는 길', pos: [-15.2, EYE, -10.6], look: [-25.4, 2.4, -44], fov: 43.5 },
+  10: { name: '달 마당', pos: [11.2, EYE, -1.6], look: [25, 2.1, -11.4], fov: 43.5 },
+  11: { name: '밤 산책로', pos: [36, EYE, 14.6], look: [-60, 3.6, 13.2], fov: 43.5 },
 };

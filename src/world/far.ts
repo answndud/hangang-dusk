@@ -5,6 +5,7 @@ import { COMMON, SITE_VERT } from '../render/glsl';
 import { TREE_KINDS, treeTexture } from '../render/trees';
 import { U } from '../render/uniforms';
 import { SHORE, WATER_Y } from './layout';
+import { LEVEE } from './rear';
 
 export function createFar(): THREE.Group {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], info: number[] = [], idx: number[] = [], r = rng(2024);
@@ -41,9 +42,10 @@ export function createFar(): THREE.Group {
   // 나무(가지 그림을 붙인 판): 서쪽 강변, 북쪽 제방 아래와 위. 뒤에서 앞으로 그리도록 거리순으로 놓는다
   const trees: number[][] = [], grove = (x: number, z: number, h: number, y0 = -0.1) => trees.push([x, z, h * (0.85 + r() * 0.3), h, y0, Math.floor(r() * TREE_KINDS), 0.7 + r() * 0.6, r() < 0.5 ? 1 : -1]);
   for (let i = 0; i < 210; i++) { const x = -135 - r() ** 1.3 * 1150; grove(x, SHORE.edgeZ - 4 - r() * 50 - (-x - 135) * 0.02, 6 + r() * 7); }
-  for (let i = 0; i < 105; i++) grove(-330 + r() * 620, -48 - r() * 34, 6.5 + r() * 6); for (let i = 0; i < 110; i++) grove(-420 + r() * 800, -103 - r() * 14, 7 + r() * 6, 5.2); for (let i = 0; i < 55; i++) grove(66 + r() * 300, -40 + r() * 54, 7 + r() * 6);
-  for (let x = -900; x < 700; x += 100) { quad([[x, -0.2, -84], [x + 100, -0.2, -84], [x + 100, 5.4, -100], [x, 5.4, -100]], [0, 0.94, 0.33], 100, 17, [0.2, 7, 1]); quad([[x, 5.4, -100], [x + 100, 5.4, -100], [x + 100, 5.4, -400], [x, 5.4, -400]], [0, 1, 0], 100, 300, [0.2, 7, 0.8]); }
-  for (let x = -260; x < 260; x += 26) { box(x, -101, 0.14, 0.14, 11.4, [0, 2, 0.5], 0, 5.2); lamp(x, 11.4, -100.6, 0.7, 0.3, WARM, 7); }
+  for (let i = 0; i < 105; i++) { const x = -330 + r() * 620, z = -36 - r() * 8, near = x > LEVEE.x0 - 40 && x < LEVEE.x1 + 14; if (!near) grove(x, z, 6.5 + r() * 6); else if (i % 3 === 0) grove(x, LEVEE.crest - 6 - r() * 5, 6 + r() * 5, LEVEE.h - 0.1); } for (let i = 0; i < 110; i++) grove(-420 + r() * 800, -72 - r() * 26, 7 + r() * 6, 5.2); for (let i = 0; i < 55; i++) grove(66 + r() * 300, -40 + r() * 54, 7 + r() * 6);
+  { const { toe, crest, h, x0, x1 } = LEVEE, bank = (a: number, b: number) => { const n = Math.ceil((b - a) / 100); for (let i = 0; i < n; i++) { const p = a + ((b - a) * i) / n, q = a + ((b - a) * (i + 1)) / n; quad([[p, -0.05, toe], [q, -0.05, toe], [q, h, crest], [p, h, crest]], [0, 0.94, 0.33], 100, 17, [0.2, 7, 1]); } }; bank(-900, x0); bank(x1, 700);
+    for (let x = -900; x < 700; x += 100) quad([[x, h - 0.02, crest - 8.9], [x + 100, h - 0.02, crest - 8.9], [x + 100, h - 0.02, -400], [x, h - 0.02, -400]], [0, 1, 0], 100, 300, [0.2, 7, 0.8]); for (const [a, b] of [[-900, x0], [x1, 700]]) quad([[a, h - 0.02, crest], [b, h - 0.02, crest], [b, h - 0.02, crest - 9], [a, h - 0.02, crest - 9]], [0, 1, 0], 100, 9, [0.2, 7, 0.8]); }
+  for (let x = -260; x < 260; x += 26) { box(x, LEVEE.crest - 5, 0.14, 0.14, 11.4, [0, 2, 0.5], 0, 5.2); lamp(x, 11.4, LEVEE.crest - 4.6, 0.7, 0.3, WARM, 7); }
   // 영동대교: 약 1.05km 서쪽. 낮은 거더교
   for (let z = -20; z < 1130; z += 50) { box(-1160, z, 24, 50.5, 13.2, [0, 2, 0.8], 0, 10.2); box(-1160, z, 14, 3.2, 10.2, [0, 2, 1.0], 0, WATER_Y - 1); for (const s of [-1, 1]) { box(-1160 + s * 11, z + 12, 0.3, 0.3, 23, [0, 2, 0.5], 0, 13); lamp(-1160 + s * 10, 22.8, z + 12, 1.5, 0.6, WARM, 9); } }
   // 산: 겹친 능선
