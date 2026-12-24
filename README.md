@@ -127,4 +127,4 @@ npm run dev
 
 Three.js(WebGL2), TypeScript, Vite로 만들었다. 서버에서 도는 코드는 없다.
 
-외부 자산은 [ASSETS.md](ASSETS.md), 자료 조사는 [docs/research.md](docs/research.md), 고친 과정은 [docs/improvements.md](docs/improvements.md)에 있다.
+외부 자산은 [ASSETS.md](ASSETS.md), 자료 조사는 [docs/research.md](docs/research.md), 고친 과정은 [docs/improvements.md](docs/improvements.md), 앞으로 고칠 것은 [docs/backlog.md](docs/backlog.md)에 있다.
