@@ -173,15 +173,15 @@ function station(g: Geo) {
 }
 
 export function bridgeChunks(): Chunk[] {
-  const mk = (name: string, z: number[], bakeAt: number, f: (g: Geo, l: Light[]) => void): Chunk => { const geo = new Geo(), lights: Light[] = []; f(geo, lights); return { name, geo, z, bakeAt, lights }; };
+  const mk = (name: string, z: number[], bakeAt: number, f: (g: Geo, l: Light[]) => void, coarse = 1): Chunk => { const geo = new Geo(), lights: Light[] = []; geo.coarse = coarse; f(geo, lights); return { name, geo, z, bakeAt, lights }; };
   const zs = Array.from({ length: B.vPierCount }, (_, i) => B.firstPierZ + i * B.span), endV = zs[zs.length - 1] + 45;
   return [
     mk('vspan', zs.slice(0, 3), 1, (g, l) => { deck(g, -45, 45, l, true); vPier(g, l, true); }),
-    mk('vspanFar', zs.slice(3), 0, (g, l) => { deck(g, -45, 45, l, false); vPier(g, l, false); }),
+    mk('vspanFar', zs.slice(3), 0, (g, l) => { deck(g, -45, 45, l, false); vPier(g, l, false); }, 2.2), // 270m 밖
     mk('north', [0], 0, (g, l) => {
       for (let z = -420; z < 0; z += 30) deck(g, z, z + 30, l, false); for (let z = -20; z > -420; z -= 40) bent(g, z); station(g);
       g.warp((x, z) => trackAt(z, x)); for (const q of l) { const t = trackAt(q.pos.z, q.pos.x); q.pos.x = t.x; q.pos.z = t.z; }
     }),
-    mk('south', [0], 0, (g, l) => { deck(g, endV, B.zSouth, l, false); for (let z = endV + 20; z < B.zSouth; z += 40) bent(g, z); }),
+    mk('south', [0], 0, (g, l) => { deck(g, endV, B.zSouth, l, false); for (let z = endV + 20; z < B.zSouth; z += 40) bent(g, z); }, 6), // 700m 밖
   ];
 }

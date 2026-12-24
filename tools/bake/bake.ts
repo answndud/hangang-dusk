@@ -31,7 +31,7 @@ if (isMainThread) {
   if (ONLY && existsSync('public/bake/light.json')) { const h = JSON.parse(readFileSync('public/bake/light.json', 'utf8')) as { parts: { key: string; bytes: number }[] }, b = readFileSync('public/bake/light.bin'); let o = 0; for (const p of h.parts) { old.set(p.key, b.subarray(o, o + p.bytes)); o += p.bytes; } }
   const reuse = (key: string, name: string, to: Uint8Array) => { const q = old.get(key); if (!ONLY || ONLY.includes(name) || q?.length !== to.length) return false; to.set(q); return true; };
   const fresh: boolean[] = [];
-  chunks.forEach((c, i) => { for (const [k, p] of c.geo.parts) { if (UNLIT.has(k)) continue; const cnt = p.pos.length / 3; const buf = new Uint8Array(cnt * 8); outV.set(`${i}/${k}`, buf); if (reuse(`${i}/${k}`, c.name, buf)) continue; n += cnt; for (let a = 0; a < cnt; a += 1500) jobs.push({ kind: 'v', chunk: i, mat: k, from: a, to: Math.min(cnt, a + 1500) }); } });
+  chunks.forEach((c, i) => { for (const [k, p] of c.geo.parts) { if (UNLIT.has(k)) continue; const cnt = p.pos.length / 3; const buf = new Uint8Array(cnt * 8); outV.set(`${c.name}/${k}`, buf); if (reuse(`${c.name}/${k}`, c.name, buf)) continue; n += cnt; for (let a = 0; a < cnt; a += 1500) jobs.push({ kind: 'v', chunk: i, mat: k, from: a, to: Math.min(cnt, a + 1500) }); } });
   GROUND_MAPS.forEach((m, i) => { const [w, h] = mapSize(m); fresh[i] = !reuse(`ground${i}`, 'ground', outG[i]); if (!fresh[i]) return; n += w * h; for (let a = 0; a < w * h; a += 3000) jobs.push({ kind: 'g', map: i, from: a, to: Math.min(w * h, a + 3000) }); });
   console.log(`점 ${n}개, 일감 ${jobs.length}개, 광선 ${RAYS}`);
   const total = jobs.length; let done = 0;
@@ -39,7 +39,7 @@ if (isMainThread) {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: {} });
     const next = () => { const j = jobs.pop(); if (j) w.postMessage(j); else { void w.terminate(); ok(); } };
     w.on('message', (m: { ready?: true; job?: Job; data?: Uint8Array }) => {
-      if (m.job && m.data) { (m.job.kind === 'v' ? outV.get(`${m.job.chunk}/${m.job.mat}`)! : outG[m.job.map]).set(m.data, m.job.from * 8); if (++done % 100 === 0) console.log(`${done}/${total} ${((Date.now() - t0) / 1000).toFixed(0)}s`); }
+      if (m.job && m.data) { (m.job.kind === 'v' ? outV.get(`${chunks[m.job.chunk].name}/${m.job.mat}`)! : outG[m.job.map]).set(m.data, m.job.from * 8); if (++done % 100 === 0) console.log(`${done}/${total} ${((Date.now() - t0) / 1000).toFixed(0)}s`); }
       next();
     });
     w.on('error', bad);

@@ -8,7 +8,8 @@ import { signUv } from './signs';
 export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow';
 /** 켜지는 시점이 같은 발광체 묶음. 순서는 셰이더의 uGlow와 같다. */
 export const GLOW = { store: 0, park: 1, orange: 2, green: 3, road: 4, train: 5, always: 6, flash: 7 } as const;
-export class Part { pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; }
+/** prims: 면 조각마다 [색인 시작, 정점 시작, 가로 칸 수 | 세로 칸 수 << 16]. 멀리 있는 작은 조각을 빼고 그릴 때 쓴다. */
+export class Part { pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; prims: number[] = []; }
 export type RGB = [number, number, number];
 export interface Opt { mat?: MatKey; col?: RGB; seg?: number; uvScale?: number }
 
@@ -21,6 +22,8 @@ export class Geo {
   parts = new Map<MatKey, Part>();
   private m = new THREE.Matrix4();
   mat: MatKey = 'paint'; col: RGB = [0.5, 0.5, 0.5]; seg = 1e9;
+  /** 면을 나누는 간격의 배율. 먼 구간은 크게 잡아 정점을 줄인다 */
+  coarse = 1;
 
   part(k: MatKey) { let p = this.parts.get(k); if (!p) this.parts.set(k, (p = new Part())); return p; }
   /** 이 안에서 만드는 것은 모두 옮기고 돌린다 */
@@ -33,7 +36,7 @@ export class Geo {
 
   /** 격자 면. f(u,v)가 위치, 법선은 이웃에서 구하거나 직접 준다. */
   grid(nu: number, nv: number, f: (u: number, v: number) => [THREE.Vector3, THREE.Vector3, number, number], o: Opt = {}) {
-    const p = this.part(o.mat ?? this.mat), c = o.col ?? this.col, base = p.pos.length / 3, nm = new THREE.Matrix3().getNormalMatrix(this.m);
+    const p = this.part(o.mat ?? this.mat), c = o.col ?? this.col, base = p.pos.length / 3; p.prims.push(p.idx.length, base, nu | (nv << 16)); const nm = new THREE.Matrix3().getNormalMatrix(this.m);
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const [q, n, s, t] = f(i / nu, j / nv); q.applyMatrix4(this.m); n.applyMatrix3(nm).normalize();
       p.pos.push(q.x, q.y, q.z); p.nor.push(n.x, n.y, n.z); p.uv.push(s, t); p.col.push(c[0], c[1], c[2]);
@@ -43,7 +46,7 @@ export class Geo {
   /** 네 점 a,b,c,d (반시계) */
   quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, o: Opt = {}) {
     const n = b.clone().sub(a).cross(d.clone().sub(a)); if (n.lengthSq() < 1e-12) n.copy(c).sub(b).cross(d.clone().sub(b)); n.normalize();
-    const lu = Math.max(a.distanceTo(b), d.distanceTo(c)), lv = Math.max(a.distanceTo(d), b.distanceTo(c)), s = o.seg ?? this.seg;
+    const lu = Math.max(a.distanceTo(b), d.distanceTo(c)), lv = Math.max(a.distanceTo(d), b.distanceTo(c)), s = (o.seg ?? this.seg) * this.coarse;
     const U = b.clone().sub(a).normalize(), W = n.clone().cross(U), off = a.x * 0.37 + a.y * 0.71 + a.z * 0.53, k = o.uvScale ?? 1;
     this.grid(Math.max(1, Math.ceil(lu / s)), Math.max(1, Math.ceil(lv / s)), (u, v) => {
       const q = a.clone().lerp(b, u).lerp(d.clone().lerp(c, u), v), r = q.clone().sub(a);
@@ -73,7 +76,7 @@ export class Geo {
   }
   /** 원기둥·원뿔대 (축 +Y, 밑면 중심 기준) */
   cyl(r0: number, r1: number, h: number, x: number, y: number, z: number, n = 12, o: Opt = {}, caps = true) {
-    const s = o.seg ?? this.seg, sl = (r0 - r1) / h;
+    const s = (o.seg ?? this.seg) * this.coarse, sl = (r0 - r1) / h;
     this.grid(n, Math.max(1, Math.ceil(h / s)), (u, v) => {
       const a = -u * Math.PI * 2, r = r0 + (r1 - r0) * v, cx = Math.cos(a), sz = Math.sin(a);
       return [V(x + cx * r, y + h * v, z + sz * r), V(cx, sl, sz).normalize(), u * Math.PI * 2 * Math.max(r0, r1), h * v];

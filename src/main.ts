@@ -3,9 +3,12 @@ import { type Params, params, parseParams } from './core/params';
 import { Viewpoint } from './core/viewpoint';
 import { Walker } from './core/walker';
 import { loadStatic } from './render/assemble';
+import { Eye } from './render/batch';
+import { DynamicScale } from './render/dynamic';
 import { createGround, lightMaps } from './render/ground';
 import { setSignTexture } from './render/materials';
 import { Mirror } from './render/mirror';
+import type { Marks } from './render/perf';
 import { Post } from './render/post';
 import { signTexture } from './render/signArt';
 import { createSky } from './render/sky';
@@ -17,11 +20,17 @@ import { evening } from './time/evening';
 import { Flow } from './time/flow';
 import { type Quality, Ui } from './ui';
 import { createFar } from './world/far';
-import { SITE_ROT, VIEWS, WATER_Y, trainParamToZ, type View } from './world/layout';
+import { SHORE, SITE_ROT, VIEWS, WATER_Y, trainParamToZ, type View } from './world/layout';
 import { Traffic } from './world/traffic';
 
-/** 화질: 화면 배율 상한, 다중 표본, 바닥·강물 거울의 크기, 번짐 표본 수 */
-const QUALITY = { high: { dpr: 2, msaa: 4, gm: 0.75, wm: 0.5, taps: 12 }, medium: { dpr: 1.25, msaa: 4, gm: 0.5, wm: 0.36, taps: 8 }, low: { dpr: 0.8, msaa: 0, gm: 0.36, wm: 0.26, taps: 5 } } as const;
+/** 화질: scale 장면을 그리는 배율과 그 상한(백만 화소), out 화면에 내보내는 배율, 다중 표본, 바닥·강물 거울의 크기, 번짐 표본 수, 목표 프레임 */
+const QUALITY = {
+  high: { scale: 1.5, cap: 3.7, out: 2, msaa: 4, gmsaa: 4, gm: 0.75, wm: 0.5, taps: 12, fps: 30 },
+  medium: { scale: 1.25, cap: 2.1, out: 1.25, msaa: 4, gmsaa: 4, gm: 0.6, wm: 0.36, taps: 8, fps: 60 },
+  low: { scale: 0.8, cap: 1.4, out: 0.8, msaa: 0, gmsaa: 0, gm: 0.36, wm: 0.26, taps: 5, fps: 60 },
+} as const;
+/** 몇 픽셀보다 작은 조각을 빼는지: 본 화면, 바닥 거울, 강물 거울 */
+const CUT = [1.2, 2.2, 3] as const;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // 색 변환은 post.ts가 맡는다
 document.body.prepend(renderer.domElement);
@@ -31,38 +40,58 @@ const viewOf = (p: Params): View => (p.cam ? { name: '개발용', pos: [p.cam[0]
 async function start() {
   const scene = new THREE.Scene(), site = new THREE.Group(); site.rotation.y = SITE_ROT; scene.add(site); scene.matrixWorldAutoUpdate = false;
   U.uCloudTex.value = noiseTexture(); setSignTexture(await signTexture());
-  const { group, ground: raw } = await loadStatic(); site.add(group, createSteam(), createFar()); scene.add(createSky());
+  const { group, ground: raw, look: lookStatic } = await loadStatic(); site.add(group, createSteam(), createFar()); scene.add(createSky());
   const traffic = new Traffic(); site.add(traffic.group);
   const view = new Viewpoint(), flow = new Flow(params.time ?? 15), camera = new THREE.PerspectiveCamera(43.5, 1, 0.08, 9000);
   let quality: Quality = params.quality && params.quality in QUALITY ? (params.quality as Quality) : params.still ? 'high' : 'medium', q = QUALITY[quality];
-  const gm = new Mirror(0, q.gm, q.msaa), wm = new Mirror(WATER_Y, q.wm, 0), hide: THREE.Object3D[] = [];
-  const ground = createGround(gm, raw.map((r, i) => lightMaps(r, i)), q.taps), water = createWater(wm, waveTexture(), q.taps); site.add(ground, water); hide.push(ground, water);
-  const post = new Post(q.msaa); post.setEffects(params.fx); scene.updateMatrixWorld(true);
+  const msaa = (n: number) => params.msaa ?? n, gm = new Mirror(0, q.gm, msaa(q.gmsaa), (_, z) => z < SHORE.edgeZ), wm = new Mirror(WATER_Y, q.wm, 0, (_, z) => z > SHORE.edgeZ);
+  const ground = createGround(gm, raw.map((r, i) => lightMaps(r, i)), q.taps), water = createWater(wm, waveTexture(), q.taps), hide: THREE.Object3D[] = [ground, water]; site.add(ground, water);
+  const post = new Post(msaa(q.msaa)); post.setEffects(params.fx); scene.updateMatrixWorld(true);
 
-  const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio * (quality === 'low' ? q.dpr : 1), q.dpr)); renderer.setSize(innerWidth, innerHeight); const s = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(s.x, s.y); gm.setSize(s.x, s.y); wm.setSize(s.x, s.y); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
-  const setQuality = (n: Quality) => { quality = n; q = QUALITY[n]; gm.configure(q.gm, q.msaa); wm.configure(q.wm, 0); post.configure(q.msaa); for (const m of [ground, water]) { const t = m.material as THREE.ShaderMaterial; t.defines.TAPS = q.taps; t.needsUpdate = true; } resize(); };
-  const fwd = new THREE.Vector3();
-  const draw = (dt: number) => {
+  const eye = new Eye(), look = (cam: THREE.PerspectiveCamera, height: number, cut: number) => { U.uViewH.value = height; eye.set(cam, height, cut, U.uSiteInv.value, site.matrixWorld); lookStatic(eye); traffic.look(eye); };
+  const lookGm = (c: THREE.PerspectiveCamera, h: number) => look(c, h, CUT[1]), lookWm = (c: THREE.PerspectiveCamera, h: number) => look(c, h, CUT[2]);
+  const dynamic = new DynamicScale(1 / q.fps, () => resize());
+  /** 화면에 내보내는 크기와 장면을 그리는 크기는 따로다. 장면을 조금 작게 그리고 후처리에서 또렷하게 키운다. */
+  const resize = () => {
+    const dpr = quality === 'low' ? devicePixelRatio * q.out : devicePixelRatio, w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(dpr, q.out)); renderer.setSize(w, h);
+    const out = renderer.domElement, k = Math.min(params.scale ?? Math.min(dpr, q.scale), Math.sqrt((q.cap * 1e6) / (w * h)), out.width / w) * dynamic.scale, a = Math.max(16, Math.round(w * k)), b = Math.max(16, Math.round(h * k));
+    post.setSize(a, b, out.width); gm.setSize(a, b); wm.setSize(a, b); camera.aspect = w / h; camera.updateProjectionMatrix();
+  };
+  const setQuality = (n: Quality) => { quality = n; q = QUALITY[n]; dynamic.reset(1 / q.fps); gm.configure(q.gm, msaa(q.gmsaa)); wm.configure(q.wm, 0); post.configure(msaa(q.msaa)); for (const m of [ground, water]) { const t = m.material as THREE.ShaderMaterial; t.defines.TAPS = q.taps; t.needsUpdate = true; } resize(); };
+  const none: Marks = () => {};
+  const draw = (dt: number, mark: Marks = none) => {
     view.apply(camera); U.uCam.value.copy(camera.position).applyMatrix4(U.uSiteInv.value);
-    gm.render(renderer, scene, camera, hide); camera.getWorldDirection(fwd).transformDirection(U.uSiteInv.value); if (fwd.z > -0.8) wm.render(renderer, scene, camera, hide); // 강을 등지면 강물 거울을 건너뛴다
-    renderer.setRenderTarget(post.rt); renderer.clear(); renderer.render(scene, camera); post.render(renderer, dt);
+    mark(0, true); gm.render(renderer, scene, camera, hide, lookGm); mark(0, false); // 바닥이나 강이 화면에 없으면 거울도 건너뛴다
+    mark(1, true); wm.render(renderer, scene, camera, hide, lookWm); mark(1, false);
+    mark(2, true); look(camera, post.rt.height, CUT[0]); renderer.setRenderTarget(post.rt); renderer.render(scene, camera); mark(2, false);
+    mark(3, true); post.render(renderer, dt); mark(3, false);
   };
   let shown = -1; const light = (m: number, step: number) => { if (Math.abs(m - shown) < step) return; shown = m; applyEvening(evening(m, lutData)); };
   /** 매개변수만으로 정해지는 한 장. 렌더링이 느려도 언제나 같은 그림이 나온다. */
   const still = (p: Params) => { const c = p.clock ?? 0; U.uTime.value = c; traffic.update(c, p.train === null ? null : trainParamToZ(p.train)); light(p.time ?? 15, 0); view.set(viewOf(p)); post.setEffects(p.fx); draw(Infinity); draw(Infinity); };
 
-  view.set(viewOf(params)); await texturesReady(); resize(); still(params);
-  addEventListener('resize', () => { resize(); if (params.still) still(params); });
+  view.set(viewOf(params)); await texturesReady(); resize();
+  if (!params.still) { // 시작하기 전에 셰이더를 모두 준비하고, 네 방향을 한 번씩 그려 텍스처와 버퍼도 올려 둔다. 걷다가 처음 보는 곳에서 멈추지 않게 한다
+    renderer.setRenderTarget(post.rt); await renderer.compileAsync(scene, camera); light(params.time ?? 15, 0);
+    for (let i = 0; i < 4; i++) { view.yaw = (i * Math.PI) / 2; traffic.update(0, 20 + i * 40); draw(Infinity); await new Promise((ok) => setTimeout(ok)); }
+  }
+  still(params); addEventListener('resize', () => { resize(); if (params.still) still(params); });
   const w = window as unknown as { __ready: boolean; __show: (s: string) => void; __state: () => unknown }; w.__show = (s) => { still(parseParams(s)); renderer.getContext().finish(); }; w.__ready = true;
   if (params.still) return;
+  if (params.perf) {
+    const { measure } = await import('./render/perf'), px = (t: THREE.WebGLRenderTarget) => t.width * t.height, c = renderer.domElement; go.textContent = '재는 중'; let t = 0;
+    (window as unknown as { __perf: unknown }).__perf = await measure(renderer, Object.keys(VIEWS).map(Number), (v) => still({ ...params, view: v, time: params.time ?? 15, train: params.train ?? 0.5 }), (mark) => { t += 1 / 60; U.uTime.value = t; draw(1 / 60, mark); },
+      () => ({ 화면: `${c.width}x${c.height}`, 장면: `${post.rt.width}x${post.rt.height}`, 표본: post.rt.samples, '픽셀(백만)': +((px(post.rt) + px(gm.rt) + px(wm.rt) + c.width * c.height) / 1e6).toFixed(2) }));
+    go.textContent = '다 쟀습니다'; still(params); return;
+  }
 
   const fixed = params.view !== null || params.time !== null || params.train !== null || params.cam !== null;
   const walker = new Walker(view, renderer.domElement, () => ui.wake()), ui = new Ui(flow, quality, { start: () => { walker.enabled = true; walker.lock(); flow.playing = true; }, quality: setQuality });
   if (fixed) walker.enabled = true; else { ui.welcome(); go.disabled = false; go.textContent = '걷기 시작'; }
-  w.__state = () => ({ minutes: flow.minutes, playing: flow.playing, x: view.pos.x, z: view.pos.z, yaw: view.yaw, clock, quality });
+  w.__state = () => ({ minutes: flow.minutes, playing: flow.playing, x: view.pos.x, z: view.pos.z, yaw: view.yaw, clock, quality, scale: dynamic.scale });
   let clock = params.clock ?? 0, last = performance.now();
   renderer.setAnimationLoop(() => {
-    const now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now; clock += dt; U.uTime.value = clock;
+    const now = performance.now(), real = (now - last) / 1000, dt = Math.min(real, 0.1); last = now; if (!fixed && !document.hidden) dynamic.tick(real); clock += dt; U.uTime.value = clock;
     flow.update(dt); light(flow.minutes, flow.playing ? 0.04 : 0); fade.style.opacity = String(1 - flow.light); walker.update(dt); ui.update(dt);
     traffic.update(clock, params.train === null ? null : trainParamToZ(params.train)); draw(dt);
   });

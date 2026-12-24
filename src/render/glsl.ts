@@ -4,7 +4,7 @@ const f = (n: number) => (Number.isInteger(n) ? n + '.' : String(n));
 
 export const COMMON = /* glsl */ `
 precision highp float; precision highp int;
-uniform float uTime, uExposure, uWindow; uniform sampler2D uSky, uCloudTex; uniform vec3 uCloudDark, uCloudLit, uHaze, uBase[8], uCam; uniform float uGlow[8]; uniform vec4 uTrain[4];
+uniform float uTime, uExposure, uWindow, uLite; uniform sampler2D uSky, uCloudTex; uniform vec3 uCloudDark, uCloudLit, uHaze, uBase[8], uCam; uniform float uGlow[8]; uniform vec4 uTrain[4];
 const vec2 SUN = vec2(${f(SUN_DIR[0])}, ${f(SUN_DIR[1])});
 float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 hash22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
@@ -18,7 +18,7 @@ vec3 skyClear(vec3 d){
 /** 거친 면에 비친 하늘: 넓게 평균낸 값에 가깝게 */
 vec3 skyRough(vec3 d, float r){
   vec3 a = skyClear(normalize(vec3(d.x,max(d.y,0.)+r*.15,d.z)));
-  if(r<.05) return a;
+  if(r<.05||uLite>.5) return a;
   vec3 b = skyClear(normalize(vec3(d.x,max(d.y,0.)+r*.75,d.z))), c = skyClear(normalize(vec3(d.x-d.z*r*.8,max(d.y,0.)+r*.35,d.z+d.x*r*.8))), e = skyClear(normalize(vec3(d.x+d.z*r*.8,max(d.y,0.)+r*.35,d.z-d.x*r*.8)));
   return a*.4+b*.25+c*.175+e*.175;
 }

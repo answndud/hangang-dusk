@@ -35,6 +35,7 @@ void main(){
   #endif
   #ifdef MAPPED
     // 큰 얼룩과 작은 입자를 섞어 반복을 숨긴다
+    if(uLite<.5){
     vec2 uvb = mat2(.8,-.6,.6,.8)*uv*.37+.31;
     vec3 t1=texture2D(tD,uv).rgb/uAvg, t2=texture2D(tD,uvb).rgb/uAvg;
     alb *= mix(vec3(1.), t1*mix(vec3(1.),t2,.45), uDetail);
@@ -43,6 +44,7 @@ void main(){
     vec3 a=cross(dp2,N0), b=cross(N0,dp1), T=a*du1.x+b*du2.x, B=a*du1.y+b*du2.y; float inv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
     vec3 nm=texture2D(tN,uv).xyz*2.-1.; nm.xy*=uBump*smoothstep(140.,20.,dist);
     N=normalize(T*inv*nm.x+B*inv*nm.y+N0*max(nm.z,.2));
+    } else rough=clamp(uRough+uRoughMap.x,.04,1.);
   #endif
   #ifdef TILES
     { vec2 q=vUv2/.6, f=(.5-abs(fract(q)-.5))*.6, w=fwidth(vUv2)+1e-4; alb*=(.93+.1*hash12(floor(q)))*(1.-.5*max(clamp((.003-f.x)/w.x+.5,0.,1.)*min(1.,.006/w.x),clamp((.003-f.y)/w.y+.5,0.,1.)*min(1.,.006/w.y))); }
