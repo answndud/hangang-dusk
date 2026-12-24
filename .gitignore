@@ -5,3 +5,6 @@ node_modules/
 dist/
 .DS_Store
 .env*
+
+# 출처를 확인하기 전까지 로컬에만 보관
+references/
