@@ -3,7 +3,7 @@
  *  room: 밖에서도 보이는 큰 모양(진열대, 냉장고, 계산대, 천장, 의자)
  *  detail: 매장 안이나 문 앞에서만 그리는 세부(값표, 계산대 위 물건, 손잡이와 경첩, 천장 설비)
  */
-import { clerk } from './clerk';
+import { clerk, tag } from './clerk';
 import { GLOW, Geo, rgb, v3 } from './geo';
 import { BACK_Y, FRIDGE_Y, RAMEN_Y, ROW_Y, SHELVES, bag, card, disc, lathe, tags } from './goods';
 import { SHOP as S } from './layout';
@@ -141,4 +141,4 @@ function potato(g: Geo, x: number, y: number, z: number, s: number) {
 /** 점원. 가까이서 볼 것과 멀리서 볼 것을 따로 만든다 */
 export const staff = (g: Geo, near: boolean) => g.at(S.clerk[0], F, S.clerk[1], -Math.PI / 2 + 0.12, () => clerk(g, near));
 /** 점원의 이름표처럼 계산대 너머에서만 읽히는 것 */
-function nearClerk(g: Geo) { g.at(S.clerk[0], F, S.clerk[1], -Math.PI / 2 + 0.12, () => g.at(0.078, 1.27, 0.1155, 0.42, () => card(g, 'name', 0.056, 0.0167, 0, 0, 0))); }
+function nearClerk(g: Geo) { g.at(S.clerk[0], F, S.clerk[1], -Math.PI / 2 + 0.12, () => tag(g, () => card(g, 'name', 0.056, 0.0167, 0, 0, 0.0021))); }

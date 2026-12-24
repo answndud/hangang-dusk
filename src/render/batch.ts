@@ -12,6 +12,7 @@ const CELL = 24;
 export function primSizes(p: Part, boost = 1): Float32Array {
   const n = p.prims.length / 3, out = new Float32Array(n), d = (a: number, b: number) => Math.hypot(p.pos[a] - p.pos[b], p.pos[a + 1] - p.pos[b + 1], p.pos[a + 2] - p.pos[b + 2]);
   for (let i = 0; i < n; i++) {
+    if (p.prims[i * 3 + 2] < 0) { const b = new THREE.Box3(), q = new THREE.Vector3(), v = p.prims[i * 3 + 1]; for (let j = 0; j < -p.prims[i * 3 + 2]; j++) b.expandByPoint(q.fromArray(p.pos, (v + j) * 3)); b.getSize(q); const [s, m, l] = [q.x, q.y, q.z].sort((x, y) => x - y); void s; out[i] = m ** 0.6 * l ** 0.4 * boost; continue; }
     const v0 = p.prims[i * 3 + 1] * 3, nu = p.prims[i * 3 + 2] & 0xffff, nv = p.prims[i * 3 + 2] >>> 16, row = (nu + 1) * 3; let a = 0, b = 0;
     for (let j = 0; j <= nv; j += Math.max(1, nv >> 1)) for (let k = 1; k <= nu; k++) a = Math.max(a, d(v0 + j * row, v0 + j * row + k * 3)); // 둥근 관은 지름이 나온다
     for (let k = 0; k <= nu; k += Math.max(1, nu >> 1)) for (let j = 1; j <= nv; j++) b = Math.max(b, d(v0 + k * 3, v0 + j * row + k * 3));
@@ -23,7 +24,7 @@ export interface Cell { box: THREE.Box3; start: number; /** 큰 조각부터의 
 /** 색인을 칸별로, 칸 안에서는 큰 조각부터 다시 늘어놓는다. 정점 순서(구운 빛)는 그대로다. */
 export function layout(p: Part, boost: number, split: boolean): { index: number[]; cells: Cell[] } {
   const size = primSizes(p, boost), n = size.length, group = new Map<string, number[]>();
-  const vertsOf = (i: number) => { const w = p.prims[i * 3 + 2]; return ((w & 0xffff) + 1) * ((w >>> 16) + 1); }, idxOf = (i: number) => { const w = p.prims[i * 3 + 2]; return (w & 0xffff) * (w >>> 16) * 6; };
+  const vertsOf = (i: number) => { const w = p.prims[i * 3 + 2]; return w < 0 ? -w : ((w & 0xffff) + 1) * ((w >>> 16) + 1); }, idxOf = (i: number) => { const w = p.prims[i * 3 + 2]; return w < 0 ? (p.prims[i * 3 + 3] ?? p.idx.length) - p.prims[i * 3] : (w & 0xffff) * (w >>> 16) * 6; };
   for (let i = 0; i < n; i++) {
     let k = ''; if (split) { const v = p.prims[i * 3 + 1] * 3, e = v + (vertsOf(i) - 1) * 3; k = `${Math.floor((p.pos[v] + p.pos[e]) / 2 / CELL)},${Math.floor((p.pos[v + 2] + p.pos[e + 2]) / 2 / CELL)}`; }
     let g = group.get(k); if (!g) group.set(k, (g = [])); g.push(i);

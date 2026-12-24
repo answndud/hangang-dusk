@@ -1,7 +1,7 @@
 /**
  * 간접광 굽기. 정점과 바닥 칸마다 빛 8갈래(하늘 3, 인공 5)가 닿는 비율을 광선 추적으로 구한다.
  * 색은 저장하지 않는다. 화면에서 갈래별 현재 색을 곱하므로 시간이 바뀌어도 다시 구울 필요가 없다.
- *   npm run bake            (환경변수 RAYS=광선 수, ONLY=vspan,site,ground 처럼 적으면 그 덩어리만 다시 굽는다)
+ *   npm run bake            (환경변수 RAYS=광선 수, ONLY=vspan,site,ground 처럼 적으면 그 덩어리만, shop/body처럼 적으면 그 재질만 다시 굽는다)
  */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { cpus } from 'node:os';
@@ -11,17 +11,19 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { BAKE_RANGE, BASIS, skyWeights } from '../../src/time/evening';
 import type { Light, MatKey } from '../../src/world/geo';
+import { setClerk } from '../../src/world/clerk';
 import { GROUND_MAPS, UNLIT, mapSize, signature, staticChunks } from '../../src/world/static';
 import { SHORE, WATER_Y } from '../../src/world/layout';
 
-const ALBEDO: Partial<Record<MatKey, number>> = { steel: 0.2, conc: 0.32, floor: 0.12, tile: 0.4, paint: 0.4, panel: 0.35, metal: 0.25, inox: 0.35, wood: 0.18, rock: 0.14, bark: 0.1, leaf: 0.12, cloth: 0.2, sign: 0.4, turf: 0.08 };
+const ALBEDO: Partial<Record<MatKey, number>> = { steel: 0.2, conc: 0.32, floor: 0.12, tile: 0.4, paint: 0.4, panel: 0.35, metal: 0.25, inox: 0.35, wood: 0.18, rock: 0.14, bark: 0.1, leaf: 0.12, cloth: 0.2, body: 0.3, sign: 0.4, turf: 0.08 };
 const RAYS = +(process.env.RAYS ?? 96), BOUNCES = 2;
 const ONLY = process.env.ONLY?.split(',') ?? null;
+{ const b = readFileSync('public/bake/clerk.bin'); setClerk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); }
 const chunks = staticChunks();
 /** 가까이서 보는 매장 덩어리. 파묻힌 정점을 메우고 잡음을 고른다 */
 const CLOSE = new Set(['store', 'goods', 'shop']);
 /** 눈에 덜 띄는 곳은 광선을 줄인다: 잎은 조금만, 북쪽·남쪽 구간과 호안 돌은 절반 */
-const effort = (chunk: string, k: MatKey) => (k === 'leaf' ? 0.06 : chunk === 'north' || chunk === 'south' || k === 'rock' ? 0.4 : CLOSE.has(chunk) && k === 'cloth' ? 1.5 : chunk === 'store' && k !== 'floor' && k !== 'conc' && k !== 'paint' ? 0.6 : 1);
+const effort = (chunk: string, k: MatKey) => (k === 'leaf' ? 0.06 : chunk === 'north' || chunk === 'south' || k === 'rock' ? 0.4 : k === 'body' ? 1 : CLOSE.has(chunk) && k === 'cloth' ? 1.5 : chunk === 'store' && k !== 'floor' && k !== 'conc' && k !== 'paint' ? 0.6 : 1);
 type Job = { kind: 'v'; chunk: number; mat: MatKey; from: number; to: number } | { kind: 'g'; map: number; from: number; to: number };
 
 if (isMainThread) {
@@ -31,7 +33,7 @@ if (isMainThread) {
   // 일부만 다시 구울 때는 지난 결과를 이어 쓴다. 크기가 달라진 덩어리는 어쩔 수 없이 다시 굽는다.
   const old = new Map<string, Uint8Array>();
   if (ONLY && existsSync('public/bake/light.json')) { const h = JSON.parse(readFileSync('public/bake/light.json', 'utf8')) as { parts: { key: string; bytes: number }[] }, b = readFileSync('public/bake/light.bin'); let o = 0; for (const p of h.parts) { old.set(p.key, b.subarray(o, o + p.bytes)); o += p.bytes; } }
-  const reuse = (key: string, name: string, to: Uint8Array) => { const q = old.get(key); if (!ONLY || ONLY.includes(name) || q?.length !== to.length) return false; to.set(q); return true; };
+  const reuse = (key: string, name: string, to: Uint8Array) => { const q = old.get(key); if (!ONLY || ONLY.includes(name) || ONLY.includes(key) || q?.length !== to.length) return false; to.set(q); return true; };
   const fresh: boolean[] = [];
   chunks.forEach((c, i) => { for (const [k, p] of c.geo.parts) { if (UNLIT.has(k)) continue; const cnt = p.pos.length / 3; const buf = new Uint8Array(cnt * 8); outV.set(`${c.name}/${k}`, buf); if (reuse(`${c.name}/${k}`, c.name, buf)) continue; n += cnt; if (CLOSE.has(c.name)) hid.set(`${c.name}/${k}`, new Uint8Array(cnt)); for (let a = 0; a < cnt; a += 1500) jobs.push({ kind: 'v', chunk: i, mat: k, from: a, to: Math.min(cnt, a + 1500) }); } });
   GROUND_MAPS.forEach((m, i) => { const [w, h] = mapSize(m); fresh[i] = !reuse(`ground${i}`, 'ground', outG[i]); if (!fresh[i]) return; n += w * h; for (let a = 0; a < w * h; a += 3000) jobs.push({ kind: 'g', map: i, from: a, to: Math.min(w * h, a + 3000) }); });
@@ -63,7 +65,7 @@ function settle(g: Uint8Array, bad: Uint8Array, pos: ArrayLike<number>, nor: Arr
   const n = pos.length / 3, near: Set<number>[] = Array.from({ length: n }, () => new Set<number>()), v = Float32Array.from(g), left = bad.slice(); let hidden = 0; for (const b of bad) hidden += b;
   for (let i = 0; i < idx.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { near[idx[i + a]].add(idx[i + b]); near[idx[i + b]].add(idx[i + a]); }
   for (let pass = 0; pass < 24; pass++) { const fix: [number, number[]][] = []; for (let i = 0; i < n; i++) if (left[i]) { const ok = [...near[i]].filter((j) => !left[j]); if (ok.length) fix.push([i, ok]); } if (!fix.length) break; for (const [i, ok] of fix) for (let c = 0; c < 8; c++) v[i * 8 + c] = ok.reduce((a, j) => a + v[j * 8 + c], 0) / ok.length; for (const [i] of fix) left[i] = 0; }
-  for (let pass = 0; pass < 5; pass++) { const s = v.slice(); for (let i = 0; i < n; i++) for (let c = 0; c < 8; c++) { const q = s[i * 8 + c]; let a = q, k = 1; for (const j of near[i]) { const d2 = (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 1] - pos[j * 3 + 1]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2, same = nor[i * 3] * nor[j * 3] + nor[i * 3 + 1] * nor[j * 3 + 1] + nor[i * 3 + 2] * nor[j * 3 + 2], w = (Math.max(0, same) ** 6 / (1 + d2 / 0.004)) * Math.exp(-(((s[j * 8 + c] - q) / 30) ** 2)); a += s[j * 8 + c] * w; k += w; } v[i * 8 + c] = a / k; } }
+  for (let pass = 0; pass < (name.endsWith('/body') ? 2 : 5); pass++) { const s = v.slice(); for (let i = 0; i < n; i++) for (let c = 0; c < 8; c++) { const q = s[i * 8 + c]; let a = q, k = 1; for (const j of near[i]) { const d2 = (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 1] - pos[j * 3 + 1]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2, same = nor[i * 3] * nor[j * 3] + nor[i * 3 + 1] * nor[j * 3 + 1] + nor[i * 3 + 2] * nor[j * 3 + 2], w = (Math.max(0, same) ** 6 / (1 + d2 / 0.004)) * Math.exp(-(((s[j * 8 + c] - q) / 30) ** 2)); a += s[j * 8 + c] * w; k += w; } v[i * 8 + c] = a / k; } }
   for (let i = 0; i < v.length; i++) g[i] = Math.round(v[i]); if (hidden) console.log(`${name}: 파묻힌 정점 ${hidden}/${n}`);
 }
 function blur(g: Uint8Array, w: number, h: number) {
@@ -80,7 +82,7 @@ function worker() {
   const tri = (a: number[], al: number) => { for (const v of a) pos.push(v); alb.push(al); };
   chunks.forEach((c) => {
     for (const z of c.z) {
-      for (const [k, p] of c.geo.parts) { if (UNLIT.has(k) || k === 'leaf' || (k === 'sign' && c.name === 'store')) continue; // 벽에 붙인 종이가 벽의 정점을 가려 얼룩지는 것을 막는다
+      for (const [k, p] of c.geo.parts) { if (UNLIT.has(k) || k === 'leaf' || (k === 'sign' && c.name === 'store') || (k === 'body' && c.name === 'goods')) continue; // 벽에 붙인 종이가 벽의 정점을 가려 얼룩지는 것과, 멀리서 볼 점원이 같은 자리의 가까운 점원을 가리는 것을 막는다
         const al = ALBEDO[k] ?? 0.2; for (let i = 0; i < p.idx.length; i += 3) tri([0, 1, 2].flatMap((j) => { const q = p.idx[i + j] * 3; return [p.pos[q] + c.x, p.pos[q + 1], p.pos[q + 2] + z]; }), al); }
       for (const l of c.lights) if (l.power > 0) lights.push({ ...l, pos: l.pos.clone().add(new THREE.Vector3(c.x, 0, z)) });
     }
@@ -118,7 +120,7 @@ function worker() {
     }
   };
   const NB = new THREE.Vector3(), N2 = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Vector3();
-  let shut = 0; // 첫 광선 가운데 5cm 안에서 막히거나 물건의 속면에 닿은 비율
+  let close = 0.05, shut = 0; // 첫 광선 가운데 5cm 안에서 막히거나 물건의 속면에 닿은 비율
   const gather = (p: THREE.Vector3, n: THREE.Vector3, acc: Float64Array, rays: number, thin = false, fine = 10) => {
     acc.fill(0); direct(p, n, 1, acc, fine, false); if (thin) { NB.copy(n).negate(); direct(p, NB, 0.7, acc, 10, false); } // 얇은 잎은 뒤에서 온 빛도 비친다
     const m = Math.round(Math.sqrt(rays)); shut = 0;
@@ -130,7 +132,7 @@ function worker() {
         D.copy(T).multiplyScalar(r * Math.cos(f)).addScaledVector(Bt, r * Math.sin(f)).addScaledVector(M, Math.sqrt(Math.max(0, 1 - u))).normalize();
         const h = hitFar(O, D, 1500);
         if (!h) { if (D.y > -0.02) { const s = skyWeights(D.x, Math.max(D.y, 0), D.z); acc[0] += s[0] * w; acc[1] += s[1] * w; acc[2] += s[2] * w; } else acc[2] += 0.05 * w; break; }
-        if (!k && (h.distance < 0.05 || h.face!.normal.dot(D) > 0)) shut += w; N2.copy(h.face!.normal); if (N2.dot(D) > 0) N2.negate();
+        if (!k && (h.distance < close || h.face!.normal.dot(D) > 0)) shut += w; N2.copy(h.face!.normal); if (N2.dot(D) > 0) N2.negate();
         w *= alb[Math.floor(h.face!.a / 3)]; O.copy(h.point).addScaledVector(N2, 0.004); M.copy(N2);
         direct(O, N2, w, acc, 1, true);
         if (k === BOUNCES) break;
@@ -152,7 +154,7 @@ function worker() {
     const out = new Uint8Array((job.to - job.from) * 8), bad = new Uint8Array(job.to - job.from); seed = job.from * 7919 + 13;
     if (job.kind === 'v') {
       const c = chunks[job.chunk], p = c.geo.parts.get(job.mat)!, q0 = insetOf(job.chunk, job.mat), rays = Math.max(4, RAYS * effort(c.name, job.mat));
-      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, 0.012); gather(P, Nn, acc, rays, job.mat === 'leaf', CLOSE.has(c.name) && (job.mat === 'cloth' || (c.name === 'store' && job.mat === 'paint')) ? 32 : 10); if (shut > 0.8) bad[i - job.from] = 1; enc(acc, out, (i - job.from) * 8); }
+      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, job.mat === 'body' ? (c.name === 'goods' ? 0.008 : 0.003) : 0.012); close = job.mat === 'body' ? 0.0015 : 0.05; gather(P, Nn, acc, rays, job.mat === 'leaf', CLOSE.has(c.name) && (job.mat === 'cloth' || job.mat === 'body' || (c.name === 'store' && job.mat === 'paint')) ? 32 : 10); if (shut > 0.8) bad[i - job.from] = 1; enc(acc, out, (i - job.from) * 8); }
     } else {
       const m = GROUND_MAPS[job.map], [w] = mapSize(m); Nn.set(0, 1, 0);
       for (let i = job.from; i < job.to; i++) { P.set(m.x0 + ((i % w) + 0.5) * m.cell, 0.006, m.z0 + (Math.floor(i / w) + 0.5) * m.cell); gather(P, Nn, acc, RAYS); enc(acc, out, (i - job.from) * 8); }

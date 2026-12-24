@@ -1,5 +1,6 @@
 /** Geo와 구운 빛을 화면에 올릴 메시로 바꾼다. */
 import * as THREE from 'three';
+import { setClerk } from '../world/clerk';
 import { Geo, type MatKey, type Part } from '../world/geo';
 import { nearGoods } from '../world/goods';
 import { STORE, toStore } from '../world/layout';
@@ -40,8 +41,8 @@ function join(list: { p: Part; x: number; bake?: Bake }[]): { p: Part; bake?: Ba
   const n = out.pos.length / 3, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4); let o = 0; for (const { bake } of list) { a.set(bake![0], o); b.set(bake![1], o); o += bake![0].length; } return { p: out, bake: [a, b] };
 }
 export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8Array[]; look: (eye: Eye, near?: boolean) => void }> {
-  const base = import.meta.env.BASE_URL, [head, bin] = await Promise.all([fetch(`${base}bake/light.json`).then((r) => r.json()) as Promise<{ signature: string; parts: { key: string; bytes: number }[] }>, fetch(`${base}bake/light.bin`).then((r) => r.arrayBuffer())]);
-  const chunks = staticChunks(), raw = new Map<string, Uint8Array>(); let o = 0; for (const p of head.parts) { raw.set(p.key, new Uint8Array(bin, o, p.bytes)); o += p.bytes; }
+  const base = import.meta.env.BASE_URL, [clerk, head, bin] = await Promise.all([fetch(`${base}bake/clerk.bin`).then((r) => r.arrayBuffer()), fetch(`${base}bake/light.json`).then((r) => r.json()) as Promise<{ signature: string; parts: { key: string; bytes: number }[] }>, fetch(`${base}bake/light.bin`).then((r) => r.arrayBuffer())]);
+  setClerk(clerk); const chunks = staticChunks(), raw = new Map<string, Uint8Array>(); let o = 0; for (const p of head.parts) { raw.set(p.key, new Uint8Array(bin, o, p.bytes)); o += p.bytes; }
   if (signature(chunks) !== head.signature) console.warn('형태가 바뀐 뒤 빛을 다시 굽지 않았습니다. npm run bake 를 실행하세요.');
   // 어디서나 그리는 것, 매장 가까이에서만 그리는 것, 그 밖에서만 그리는 것을 따로 묶는다
   type One = { p: Part; x: number; bake?: Bake }; type Set = 'all' | 'near' | 'far';

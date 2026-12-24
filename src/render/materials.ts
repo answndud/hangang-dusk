@@ -47,6 +47,14 @@ void main(){
     N=normalize(T*inv*nm.x+B*inv*nm.y+N0*max(nm.z,.2));
     } else rough=clamp(uRough+uRoughMap.x,.04,1.);
   #endif
+  #ifdef BODY
+    // 점원: uv.x는 머리카락, uv.y는 살. 나머지는 천이다. 머리카락의 가장자리는 가닥 무늬로 갈라 살 위에 흩어지게 한다
+    float hairy=clamp(vUv2.x,0.,1.), fleshy=clamp(vUv2.y,0.,1.), hq=vP.x*.8+vP.z*.6, near1=smoothstep(4.5,1.2,dist);
+    { float a=texture2D(uCloudTex,vec2(hq*9.,vP.y*1.1)).a, b=texture2D(uCloudTex,vec2((vP.z-vP.x)*17.+.4,vP.y*2.3)).a, st=a*.55+b*.45; hairy=smoothstep(.5-.12/(.3+near1),.5+.12/(.3+near1),hairy+(st-.5)*1.5*hairy*(1.-hairy)*4.*near1);
+      vec3 c1=texture2D(uCloudTex,vec2(hq,vP.y)*3.1).rgb, c2=texture2D(uCloudTex,vec2(vP.z-vP.x,vP.y)*11.).rgb; float fl=(c1.b-.5)*.10+(c2.g-.5)*.05*near1; vec3 hairC=vec3(.021,.0165,.0145)*(.55+st*.9);
+      vec3 skinC=alb*(1.+vec3(-.2,1.,.9)*fl); float w1=texture2D(uCloudTex,vec2(hq*31.,vP.y*7.)).a, w2=texture2D(uCloudTex,vec2(hq*7.,vP.y*33.)).a; vec3 clothC=alb*(1.+((w1+w2-1.)*.16*near1+(c1.r-.5)*.08));
+      alb=mix(mix(clothC,skinC,fleshy),hairC*clamp(dot(vC,vec3(.33))*9.,.25,1.),hairy); rough=mix(mix(.9,.56,fleshy),.46,hairy); }
+  #endif
   #ifdef TURF
     { float a=texture2D(uCloudTex,vP.xz*.21).b, b=texture2D(uCloudTex,vP.xz*1.7).a, c=texture2D(uCloudTex,vP.xz*.031).g; alb=mix(mix(vec3(.085,.075,.046),vec3(.052,.060,.034),texture2D(uCloudTex,vP.xz*.013).r),mix(vec3(.040,.062,.018),vec3(.115,.095,.042),smoothstep(.34,.66,a*.55+c*.45)),.6*smoothstep(-84.,-52.,vP.x)*(1.-smoothstep(26.,58.,vP.x)))*(.55+1.9*b*b+.9*texture2D(uCloudTex,vP.xz*.55+.3).b)*1.02; }
   #endif
@@ -62,12 +70,14 @@ void main(){
   // 빗물이 흘러내린 자국: 가늘고 드문 세로줄이 군데군데 모인다. 구름처럼 뭉게뭉게한 얼룩은 콘크리트에 없다
   float hu=vP.x+vP.z, st1=texture2D(uCloudTex,vec2(hu*.083,vP.y*.009)).a, st2=texture2D(uCloudTex,vec2(hu*.023+.37,vP.y*.017)).r;
   float streak=smoothstep(.50,.66,st1)*smoothstep(.40,.60,st2)*(1.-abs(N0.y));
+  #ifndef BODY
   alb *= 1.-uGrime*(streak*.42+smoothstep(.42,.70,g1.b)*.15+smoothstep(.45,.70,g3.b)*.12);
   float wet = clamp(N0.y,0.,1.)*.8 + streak*uGrime*.4; alb*=1.-wet*.35; 
   #ifdef TURN
     rough=mix(rough,.42,wet); alb*=1.-wet*.25;
   #else
     rough=mix(rough,.18,wet*.7);
+  #endif
   #endif
   #ifdef FORMWORK
     // 거푸집 자국: 1.8m 단 높이 줄과 세로 이음, 긴결재 구멍
@@ -90,6 +100,8 @@ void main(){
   if(uShop>.002&&uLite<.5){ vec3 q=inStore(vP); if(within(q)){ vec3 rl=dirIn(R); env=mix(env,roomRef(q,rl+step(abs(rl),vec3(1e-4))*1e-4,R,clamp(1.5+rough*6.5,0.,6.))*(1.-rough*.55)+E*.12*rough,uShop); } }
   #ifdef MATTE
     vec3 c=alb*E;
+  #elif defined(BODY)
+    vec3 c=alb*E+min(env,E*1.6+.02)*(.03+.5*fres(nv)*(1.-rough))*mix(fleshy*.75,1.1,hairy)+E*alb*pow(1.-nv,3.)*.22*(1.-fleshy)*(1.-hairy);
   #else
     vec3 c=alb*(1.-uMetal*.85)*E+env*F*mix(1.,.55,rough);
   #endif
@@ -99,7 +111,7 @@ void main(){
   gl_FragColor=vec4(haze(c,dist),dist);
 }`;
 
-interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; turf?: boolean; ribs?: boolean; tiles?: boolean; double?: boolean }
+interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; turf?: boolean; ribs?: boolean; tiles?: boolean; body?: boolean; double?: boolean }
 const DEFS: Partial<Record<MatKey, Def>> = {
   steel: { map: 'floor', avg: 0x565654, scale: 0.45, bump: 0.25, rough: 0.48, roughMap: [0, 0.25], metal: 0.1, grime: 0.3, detail: 0.4 },
   conc: { map: 'wall', avg: 0x8d8570, scale: 0.4, bump: 0.8, rough: 0.8, roughMap: [0, 0.3], grime: 0.6, detail: 0.8, formwork: true },
@@ -114,6 +126,7 @@ const DEFS: Partial<Record<MatKey, Def>> = {
   bark: { map: 'bark', avg: 0x42362a, scale: 0.8, bump: 1.4, rough: 0.8, roughMap: [0, 0.3], grime: 0.2, detail: 1 },
   leaf: { rough: 1, grime: 0.2, double: true, sway: true, matte: true },
   cloth: { map: 'floor', avg: 0x565654, scale: 1.4, bump: 0.15, rough: 0.95, grime: 0.25, detail: 0.2, matte: true },
+  body: { rough: 0.8, body: true },
   turf: { rough: 1, matte: true, turf: true },
   sign: { rough: 0.4, grime: 0.06, sign: true },
   goods: { rough: 0.3, sign: true },
@@ -137,6 +150,7 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   if (d.tiles) defines.TILES = 1;
   if (d.ribs) defines.RIBS = 1;
   if (d.matte) defines.MATTE = 1;
+  if (d.body) defines.BODY = 1;
   if (d.turf) defines.TURF = 1;
   if (d.sway) defines.SWAY = 1;
   if (d.sign) { defines.SIGN = 1; u.tD.value = k === 'goods' ? goodsTex : signTex; }

@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { signUv } from './signs';
 
-export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow' | 'turf' | 'goods';
+export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow' | 'turf' | 'goods' | 'body';
 /** 켜지는 시점이 같은 발광체 묶음. 순서는 셰이더의 uGlow와 같다. */
 export const GLOW = { store: 0, park: 1, orange: 2, green: 3, road: 4, train: 5, always: 6, flash: 7 } as const;
-/** prims: 면 조각마다 [색인 시작, 정점 시작, 가로 칸 수 | 세로 칸 수 << 16]. 멀리 있는 작은 조각을 빼고 그릴 때 쓴다. */
+/** prims: 면 조각마다 [색인 시작, 정점 시작, 가로 칸 수 | 세로 칸 수 << 16]. 격자가 아닌 그물은 셋째 값이 -정점 수다. 멀리 있는 작은 조각을 빼고 그릴 때 쓴다. */
 export class Part { pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; prims: number[] = []; }
 export type RGB = [number, number, number];
 export interface Opt { mat?: MatKey; col?: RGB; seg?: number; uvScale?: number }
@@ -42,6 +42,11 @@ export class Geo {
       p.pos.push(q.x, q.y, q.z); p.nor.push(n.x, n.y, n.z); p.uv.push(s, t); p.col.push(c[0], c[1], c[2]);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + 1, d = a + nu + 1, e = d + 1; p.idx.push(a, b, e, a, e, d); }
+  }
+  /** 격자가 아닌 그물 */
+  mesh(pos: THREE.Vector3[], nor: THREE.Vector3[], uv: [number, number][], col: RGB[], tri: number[], mat: MatKey = this.mat) {
+    if (!tri.length) return; const p = this.part(mat), base = p.pos.length / 3, nm = new THREE.Matrix3().getNormalMatrix(this.m), q = new THREE.Vector3(); p.prims.push(p.idx.length, base, -pos.length);
+    pos.forEach((v, i) => { q.copy(v).applyMatrix4(this.m); p.pos.push(q.x, q.y, q.z); q.copy(nor[i]).applyMatrix3(nm).normalize(); p.nor.push(q.x, q.y, q.z); p.uv.push(uv[i][0], uv[i][1]); p.col.push(col[i][0], col[i][1], col[i][2]); }); for (const t of tri) p.idx.push(base + t);
   }
   /** 네 점 a,b,c,d (반시계) */
   quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, o: Opt = {}) {

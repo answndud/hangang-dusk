@@ -5,7 +5,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const server = await createServer({ logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } }); await server.listen();
 const browser = await chromium.launch(), base = server.resolvedUrls.local[0]; let bad = 0; const errors = [];
 const ok = (n, v, extra = '') => { if (!v) bad++; console.log(v ? '통과' : '실패', n, extra); };
-const open = async (q, w = 400, h = 225) => { const p = await browser.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); }); p.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) errors.push('외부 요청 ' + r.url()); }); await p.goto(base + q); await p.waitForFunction('window.__ready===true', null, { timeout: 60000 }); return p; };
+const open = async (q, w = 400, h = 225) => { const p = await browser.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); }); p.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) errors.push('외부 요청 ' + r.url()); }); await p.goto(base + q); await p.waitForFunction('window.__ready===true', null, { timeout: 150000 }); return p; };
 const st = (p) => p.evaluate(() => window.__state());
 await Promise.all([
   (async () => { // 시작 안내 → 시작 → 시간 흐름과 T

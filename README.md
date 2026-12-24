@@ -77,6 +77,7 @@ npm run dev
 | 명령 | 하는 일 |
 |---|---|
 | `npm run bake` | 간접광 다시 굽기. `ONLY=store,yard`로 일부만, `RAYS=16`으로 초안 품질, `WORKERS=8`로 코어 수에 맞추기 |
+| `npm run clerk` | 편의점 점원 다시 빚기(`tools/bake/sculpt.ts` → `public/bake/clerk.bin`). 끝나면 `ONLY=goods,shop npm run bake` |
 | `npm run capture -- 폴더 "view=1&time=15"` | 고정 시점 캡처 |
 | `node tools/interact.mjs` | 걷기, 충돌, 편의점 드나들기, 시간 막대, 화질 전환 확인 |
 | `node tools/motion.mjs` | 전동차의 속도와 간격 검사 |
