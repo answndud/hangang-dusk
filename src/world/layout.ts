@@ -56,7 +56,7 @@ export const STORE = { x: -45, z: 8.2, w: 8.8, d: 7.0, h: 6.2, rot: Math.PI / 2 
 export interface View { name: string; pos: [number, number, number]; look: [number, number, number]; fov: number }
 const mainDir = (40 * Math.PI) / 180; // 방위각 250도
 export const VIEWS: Record<number, View> = {
-  1: { name: '대표 구도', pos: [0, EYE, 0], look: [-100 * Math.cos(mainDir), EYE + 5.2, 100 * Math.sin(mainDir)], fov: 43.5 },
+  1: { name: '대표 구도', pos: [0, EYE, 0], look: [-100 * Math.cos(mainDir), EYE + 10.6, 100 * Math.sin(mainDir)], fov: 43.5 },
   2: { name: '물웅덩이 반사', pos: [-3.5, 0.5, 2.6], look: [-100 * Math.cos(mainDir), 1.2, 100 * Math.sin(mainDir)], fov: 43.5 },
   3: { name: '교각 올려다보기', pos: [-74, EYE, 17.4], look: [-101, 19.5, 58], fov: 60 },
   4: { name: '편의점 정면', pos: [-31.5, EYE, 11.6], look: [-45, 2.4, 8.2], fov: 43.5 },

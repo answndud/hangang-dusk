@@ -1,53 +1,49 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { params } from './core/params';
-import { buildBlockout, train } from './world/blockout';
-import { BRIDGE, SITE_ROT, VIEWS, WATER_Y, trainParamToZ, type View } from './world/layout';
+import { dynamicMeshes, loadStatic } from './render/assemble';
+import { createGround, lightMaps } from './render/ground';
+import { Mirror } from './render/mirror';
+import { Post } from './render/post';
+import { createSky } from './render/sky';
+import { noiseTexture, texturesReady, waveTexture } from './render/textures';
+import { U, applyEvening, lutData } from './render/uniforms';
+import { createWater } from './render/water';
+import { evening } from './time/evening';
+import { createFar } from './world/far';
+import { BRIDGE, SITE_ROT, TRAIN_LEN, VIEWS, WATER_Y, trainParamToZ, type View } from './world/layout';
+import { trainBake, trainGeo } from './world/train';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // 색 변환은 post.ts가 맡는다
 document.body.appendChild(renderer.domElement);
 
-const scene = new THREE.Scene();
-const site = buildBlockout();
-site.rotation.y = SITE_ROT;
-scene.add(site);
+async function start() {
+  const scene = new THREE.Scene(), site = new THREE.Group(); site.rotation.y = SITE_ROT; scene.add(site);
+  U.uCloudTex.value = noiseTexture();
+  applyEvening(evening(params.time ?? 15, lutData));
 
-const t1 = train();
-t1.position.set(BRIDGE.x + BRIDGE.trackX, 0, trainParamToZ(params.train ?? 0.5));
-site.add(t1);
+  const { group, ground: raw } = await loadStatic(); site.add(group);
+  const far = createFar(); site.add(far); scene.add(createSky());
+  const train = new THREE.Group(); train.add(...dynamicMeshes(trainGeo(), trainBake)); site.add(train);
+  const z = trainParamToZ(params.train ?? 0.5); train.position.set(BRIDGE.x + BRIDGE.trackX, 0, z);
+  U.uTrain.value[0].set(z - TRAIN_LEN / 2, z + TRAIN_LEN / 2, train.position.x, 1.5);
 
-// 임시 하늘과 빛 (4단계에서 교체)
-const sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 48, 32), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false,
-  vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `varying vec3 d; void main(){ vec3 n=normalize(d); float h=max(n.y,0.);
-    vec3 a=vec3(.965,.804,.749), b=vec3(.929,.788,.827), c=vec3(.855,.804,.961), e=vec3(.573,.639,.949);
-    vec3 k=mix(a,b,smoothstep(0.,.08,h)); k=mix(k,c,smoothstep(.06,.24,h)); k=mix(k,e,smoothstep(.2,.7,h)); gl_FragColor=vec4(k,1.); }`,
-}));
-scene.add(sky, new THREE.HemisphereLight(0xb9b8ee, 0x3a3440, 1.5));
-const back = new THREE.DirectionalLight(0xffcdbb, 0.8);
-back.position.set(-0.9, 0.35, 0.42); scene.add(back);
+  const gm = new Mirror(0, 0.75, 4), wm = new Mirror(WATER_Y, 0.5, 0), TAPS = 12;
+  const ground = createGround(gm, raw.map((r, i) => lightMaps(r, i)), TAPS), water = createWater(wm, waveTexture(), TAPS); site.add(ground, water);
+  const post = new Post(4);
 
-// 물웅덩이와 강물의 반사 위치를 구도 단계에서 미리 확인하기 위한 단순 거울
-const puddles = new THREE.Shape();
-puddles.absellipse(0, 0, 4.2, 2.1, 0, Math.PI * 2, false, 0);
-const addMirror = (geo: THREE.BufferGeometry, x: number, y: number, z: number, color: number, rot = 0) => {
-  const m = new Reflector(geo, { textureWidth: innerWidth, textureHeight: innerHeight, color, clipBias: 0 });
-  m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, y, z); site.add(m); return m;
-};
-addMirror(new THREE.ShapeGeometry(puddles, 40), -8.6, 0.02, 6.6, 0x7f7f7f, 0.75);
-addMirror(new THREE.ShapeGeometry(puddles, 40).scale(0.55, 0.6, 1), -21, 0.02, 4.6, 0x7f7f7f, 0.2);
-addMirror(new THREE.PlaneGeometry(6000, 1500), -900, WATER_Y, 770, 0x5a5c6c);
-
-const c = params.cam;
-const v: View = c?.length === 7 ? { name: '개발용', pos: [c[0], c[1], c[2]], look: [c[3], c[4], c[5]], fov: c[6] } : (VIEWS[params.view ?? 1] ?? VIEWS[1]);
-const camera = new THREE.PerspectiveCamera(v.fov, innerWidth / innerHeight, 0.1, 9000);
-site.updateMatrixWorld(true);
-camera.position.copy(site.localToWorld(new THREE.Vector3(...v.pos)));
-camera.lookAt(site.localToWorld(new THREE.Vector3(...v.look)));
-
-function draw() { renderer.render(scene, camera); (window as unknown as { __ready: boolean }).__ready = true; }
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); draw(); });
-draw();
+  const c = params.cam, v: View = c?.length === 7 ? { name: '개발용', pos: [c[0], c[1], c[2]], look: [c[3], c[4], c[5]], fov: c[6] } : (VIEWS[params.view ?? 1] ?? VIEWS[1]);
+  const camera = new THREE.PerspectiveCamera(v.fov, 1, 0.08, 9000);
+  site.updateMatrixWorld(true);
+  camera.position.copy(site.localToWorld(new THREE.Vector3(...v.pos))); camera.lookAt(site.localToWorld(new THREE.Vector3(...v.look)));
+  const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); const s = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(s.x, s.y); gm.setSize(s.x, s.y); wm.setSize(s.x, s.y); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+  const draw = () => {
+    camera.updateMatrixWorld(); U.uCam.value.copy(camera.position).applyMatrix4(U.uSiteInv.value);
+    gm.render(renderer, scene, camera, [ground, water]); wm.render(renderer, scene, camera, [ground, water]);
+    renderer.setRenderTarget(post.rt); renderer.clear(); renderer.render(scene, camera); post.render(renderer);
+  };
+  await texturesReady(); resize(); draw(); draw();
+  addEventListener('resize', () => { resize(); draw(); });
+  (window as unknown as { __ready: boolean }).__ready = true;
+}
+void start();

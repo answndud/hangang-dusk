@@ -1,0 +1,67 @@
+/** 원경: 강남, 북쪽 아파트, 영동대교, 산. 낮은 디테일의 입체에 창은 셰이더로 켠다. */
+import * as THREE from 'three';
+import { rng } from '../core/rng';
+import { COMMON, SITE_VERT } from '../render/glsl';
+import { U } from '../render/uniforms';
+import { SHORE, WATER_Y } from './layout';
+
+export function createFar(): THREE.Group {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], info: number[] = [], idx: number[] = [], r = rng(2024);
+  // info: 씨앗, 종류(0 아파트, 1 사무실, 2 무광, 3 산, 4 등불), 밝기
+  const quad = (p: number[][], n: number[], w: number, h: number, i: number[]) => { const b = pos.length / 3; p.forEach((v, k) => { pos.push(...v); nor.push(...n); uv.push(k === 1 || k === 2 ? w : 0, k > 1 ? h : 0); info.push(...i); }); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  const box = (x: number, z: number, w: number, d: number, h: number, i: number[], rot = 0, y0 = -3) => {
+    const c = Math.cos(rot), s = Math.sin(rot), P = (a: number, b: number, y: number) => [x + a * c + b * s, y, z - a * s + b * c], X = w / 2, Z = d / 2, N = (a: number, b: number) => [a * c + b * s, 0, -a * s + b * c];
+    quad([P(-X, Z, y0), P(X, Z, y0), P(X, Z, h), P(-X, Z, h)], N(0, 1), w, h - y0, i); quad([P(X, -Z, y0), P(-X, -Z, y0), P(-X, -Z, h), P(X, -Z, h)], N(0, -1), w, h - y0, i);
+    quad([P(X, Z, y0), P(X, -Z, y0), P(X, -Z, h), P(X, Z, h)], N(1, 0), d, h - y0, i); quad([P(-X, -Z, y0), P(-X, Z, y0), P(-X, Z, h), P(-X, -Z, h)], N(-1, 0), d, h - y0, i);
+    quad([P(-X, Z, h), P(X, Z, h), P(X, -Z, h), P(-X, -Z, h)], [0, 1, 0], 0, 0, [i[0], 2, i[2]]);
+  };
+  const tower = (x: number, z: number, w: number, d: number, h: number, kind: number, rot = 0) => {
+    const i = [r(), kind, 0.7 + r() * 0.6]; box(x, z, w, d, h, i, rot);
+    box(x + (r() - 0.5) * w * 0.3, z, w * 0.3, d * 0.5, h + 3 + r() * 3, [i[0], 2, 0.8], rot, h);
+    if (h > 95) { box(x, z, 0.7, 0.7, h + 16, [0, 2, 0.5], 0, h); box(x, z, 1.5, 1.5, h + 16.8, [0.1, 5, 2.2], 0, h + 15.4); } // 항공장애등
+  };
+  // 강남 쪽 강변: 아파트 단지가 띄엄띄엄 무리 짓고 그 뒤로 높은 건물
+  for (let x = -2900; x < 1900;) {
+    const n = 2 + Math.floor(r() * 5), h0 = 28 + r() * 34, w = 16 + r() * 24, rot = (r() - 0.5) * 0.7, z0 = SHORE.farZ + 55 + r() * 60;
+    for (let k = 0; k < n; k++) tower(x + k * (w + 13), z0 + r() * 55, w, 13 + r() * 4, h0 * (0.86 + r() * 0.28), 0, rot);
+    x += n * (w + 13) + 18 + r() * 70;
+  }
+  for (let i = 0; i < 95; i++) { const h = 40 + r() ** 2.2 * 120, w = 18 + r() * 24; tower(-3000 + r() * 4900, SHORE.farZ + 230 + r() * 620, w, w * (0.6 + r() * 0.5), h, r() < 0.55 ? 1 : 0, r() * 1.5); }
+  for (const [x, z, w, h] of [[-300, 1250, 34, 150], [-352, 1262, 34, 138], [420, 1330, 46, 200], [470, 1290, 30, 120], [-1250, 1330, 30, 128], [-1296, 1346, 30, 118]] as const) tower(x, z, w, w * 0.75, h, 1, 0.3);
+  // 서쪽(성수)과 북쪽의 아파트, 고가도로
+  for (let i = 0; i < 80; i++) { const x = -1500 + r() * 2300, z = -190 - r() * 420 - (x < -500 ? 60 : 0); tower(x, z, 22 + r() * 26, 13 + r() * 3, 36 + r() * 42 + (r() < 0.12 ? 60 : 0), 0, (r() - 0.5) * 1.1); }
+  for (let i = 0; i < 26; i++) { const a = i * 40 - 60, x = 420 - a * 1.0, z = -118 - 16 * Math.sin(a / 260); box(x, z, 41, 11, 11.8, [0, 2, 1.1], 0.03, 9.8); box(x, z, 3, 3, 9.8, [0, 2, 1.2]); if (i % 1 === 0) { box(x, z + 5, 0.25, 0.25, 20.5, [0, 2, 0.6], 0, 11.8); box(x, z + 4.2, 1.1, 0.5, 20.6, [0.3, 4, 7], 0, 20.3); } }
+  // 건너편 둔치와 올림픽대로의 등불
+  box(-700, SHORE.farZ + 40, 6400, 70, 5.5, [0, 2, 0.55]); box(-1100, SHORE.farZ + 560, 7000, 900, 9, [0, 2, 0.55]);
+  for (let x = -2700; x < 1800; x += 31) box(x + r() * 6, SHORE.farZ + 6, 0.9, 0.9, 13.6, [0.2, 4, 5 + r() * 3], 0, 12.7);
+  for (let i = 0; i < 260; i++) box(-2700 + r() * 4500, SHORE.farZ + 5, 0.8, 0.5, 7 + r() * 0.6, [r() < 0.45 ? 0.9 : 0.4, 4, 3.5], 0, 6.4);
+  // 서쪽 강변의 낮은 숲
+  for (let i = 0; i < 170; i++) { const x = -150 - r() * 1150; box(x, SHORE.edgeZ - 6 - r() * 40 - (-x - 150) * 0.02, 8 + r() * 14, 8, 3 + r() * 6, [0, 2, 0.45], r() * 3); }
+  // 영동대교: 약 1.05km 서쪽. 낮은 거더교
+  for (let z = -20; z < 1130; z += 50) { box(-1160, z, 24, 50.5, 13.2, [0, 2, 0.8], 0, 10.2); box(-1160, z, 14, 3.2, 10.2, [0, 2, 1.0], 0, WATER_Y - 1); for (const s of [-1, 1]) { box(-1160 + s * 11, z + 12, 0.3, 0.3, 23, [0, 2, 0.5], 0, 13); box(-1160 + s * 10, z + 12, 1.5, 0.9, 23.1, [0.25, 4, 9], 0, 22.5); } }
+  // 산: 겹친 능선
+  for (const [R, h, k, o] of [[4600, 235, 3, 0.4], [3500, 150, 5, 2.1]] as const) { let prev: number[] | null = null; for (let i = 0; i <= 150; i++) { const a = -0.5 + (i / 150) * 4.2, y = h * (0.42 + 0.3 * Math.sin(a * k + o) + 0.18 * Math.sin(a * k * 2.7 + o * 3) + 0.07 * Math.sin(a * k * 7.1) + 0.03 * Math.sin(a * k * 19)), q = [Math.cos(a) * R, Math.max(y, 12), Math.sin(a) * R]; if (prev) quad([[prev[0], -10, prev[2]], [q[0], -10, q[2]], q, prev], [-Math.cos(a), 0, -Math.sin(a)], 1, 1, [0, 3, R > 4000 ? 1.25 : 1]); prev = q; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(info, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'far', side: THREE.DoubleSide, uniforms: { ...U },
+    vertexShader: `${SITE_VERT} attribute vec3 info; varying vec3 vP,vN,vI; varying vec2 vUv2; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=normal; vI=info; vUv2=uv; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `${COMMON} varying vec3 vP,vN,vI; varying vec2 vUv2;
+    void main(){ vec3 V=uCam-vP; float d=length(V); vec3 n=normalize(vN); int k=int(vI.y+.5);
+      vec3 E=uBase[1]*(.45+.3*n.y)+mix(uBase[2],uBase[0],smoothstep(-.6,.9,dot(n.xz,SUN)))*.38; vec3 c;
+      if(k==3){ c=E*vec3(.05,.062,.09)*vI.z; gl_FragColor=vec4(mix(uHaze,c,exp(-d*.00013)),d); return; }
+      if(k==4){ vec3 l=vI.x>.8?vec3(1.,.10,.05):vI.x>.35?vec3(1.,.93,.80):vec3(1.,.80,.50); gl_FragColor=vec4(l*vI.z*max(uGlow[4],.02),d); return; }
+      if(k==5){ gl_FragColor=vec4(vec3(1.,.07,.04)*vI.z*uGlow[4],d); return; }
+      c=E*vec3(.022,.032,.052)*vI.z;
+      if(k<2){
+        bool ap=k==0; vec2 cell=ap?vec2(3.4,2.85):vec2(2.1,3.7), q=vUv2/cell, id=floor(q), f=fract(q), w=fwidth(q); float s=vI.x*97.;
+        float h=hash12(id+s), fl=hash12(vec2(id.y,s)), bl=hash12(vec2(floor(id.x/4.),s+3.));
+        float frac=uWindow*(ap?.95:1.15)*(.45+1.1*vI.x)*(ap?.7+.6*bl:(fl>.72?2.4:.45));
+        float on=smoothstep(frac,frac-.03,h), t=hash12(id*1.31+s);
+        vec2 e=smoothstep(vec2(.5),vec2(.5)-w*.5-.02,abs(f-.5)/(ap?vec2(.74,.52):vec2(.88,.58))); float win=mix(e.x*e.y,ap?.36:.48,smoothstep(.45,1.1,max(w.x,w.y)));
+        vec3 wc=t<.62?vec3(1.,.80,.50):t<.9?vec3(1.,.94,.82):vec3(.78,.90,1.); float fade=smoothstep(1.5,.6,max(w.x,w.y));
+        c*=mix(1.,.72,win); c+=skyRough(reflect(-V/d,n),.2)*win*(ap?.02:.05);
+        c+=wc*win*mix(frac*.8,on,fade)*(.35+.95*hash12(id+s*2.))*(ap?.62:.75);
+      }
+      gl_FragColor=vec4(haze(c,d*.8),d); }` }));
+  m.frustumCulled = false;
+  const grp = new THREE.Group(); grp.add(m); return grp;
+}

@@ -1,0 +1,107 @@
+/** 구운 빛을 쓰는 고체 재질 하나로 콘크리트, 강철, 나무 등을 모두 그린다. */
+import * as THREE from 'three';
+import { COMMON, SITE_VERT } from './glsl';
+import { U } from './uniforms';
+import { tex } from './textures';
+import type { MatKey } from '../world/geo';
+
+const VERT = /* glsl */ `${SITE_VERT}
+attribute vec3 aCol; attribute vec4 bk0, bk1;
+varying vec3 vP, vN, vC; varying vec2 vUv2; varying vec4 vB0, vB1;
+void main(){
+  mat4 m = modelMatrix;
+  #ifdef USE_INSTANCING
+    m = m * instanceMatrix;
+  #endif
+  vec4 w = m*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(m)*normal; vC=aCol; vUv2=uv; vB0=bk0; vB1=bk1;
+  gl_Position = projectionMatrix*viewMatrix*w;
+}`;
+const FRAG = /* glsl */ `${COMMON}
+varying vec3 vP, vN, vC; varying vec2 vUv2; varying vec4 vB0, vB1;
+uniform sampler2D tD, tN, tR; uniform vec3 uAvg; uniform float uScale, uBump, uRough, uMetal, uGrime, uDetail; uniform vec2 uRoughMap;
+void main(){
+  vec3 N0=normalize(vN); if(!gl_FrontFacing) N0=-N0;
+  vec3 V=uCam-vP; float dist=length(V); V/=dist;
+  vec3 N=N0, alb=vC; float rough=uRough; vec2 uv=vUv2*uScale;
+  #ifdef MAPPED
+    // 큰 얼룩과 작은 입자를 섞어 반복을 숨긴다
+    vec2 uvb = mat2(.8,-.6,.6,.8)*uv*.37+.31;
+    vec3 t1=texture2D(tD,uv).rgb/uAvg, t2=texture2D(tD,uvb).rgb/uAvg;
+    alb *= mix(vec3(1.), t1*mix(vec3(1.),t2,.45), uDetail);
+    float rm=texture2D(tR,uv).r; rough=clamp(uRough+uRoughMap.x+(rm-.5)*uRoughMap.y,.04,1.);
+    vec3 dp1=dFdx(vP), dp2=dFdy(vP); vec2 du1=dFdx(uv), du2=dFdy(uv);
+    vec3 a=cross(dp2,N0), b=cross(N0,dp1), T=a*du1.x+b*du2.x, B=a*du1.y+b*du2.y; float inv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
+    vec3 nm=texture2D(tN,uv).xyz*2.-1.; nm.xy*=uBump*smoothstep(140.,20.,dist);
+    N=normalize(T*inv*nm.x+B*inv*nm.y+N0*max(nm.z,.2));
+  #endif
+  vec4 g1=texture2D(uCloudTex, vec2(vP.x+vP.z, vP.y)*.043), g2=texture2D(uCloudTex, vec2((vP.x+vP.z)*.61, vP.y*.027));
+  float streak=smoothstep(.45,.62,g2.a)*(1.-abs(N0.y)); // 빗물이 흘러내린 자국
+  alb *= 1.-uGrime*(streak*.5+smoothstep(.42,.62,g1.b)*.16);
+  float wet = clamp(N0.y,0.,1.)*.8 + streak*uGrime*.4; alb*=1.-wet*.35; rough=mix(rough,.18,wet*.7);
+  #ifdef FORMWORK
+    // 거푸집 자국: 1.8m 단 높이 줄과 세로 이음, 긴결재 구멍
+    vec2 fw=vec2(vUv2.x/1.22, (vP.y+2.)/1.8), fd=abs(fract(fw)-.5), fww=fwidth(fw)+1e-4;
+    float seam=max(1.-smoothstep(0.,.012+fww.x,.5-fd.x),1.-smoothstep(0.,.010+fww.y,.5-fd.y))*smoothstep(220.,40.,dist);
+    float hole=(1.-smoothstep(.03,.045,length((fract(fw*2.)-.5)*vec2(.61,.9))))*smoothstep(60.,15.,dist);
+    float pv=hash12(floor(fw)+7.); alb*=(1.-.28*seam)*(1.-.5*hole)*(.9+.2*pv);
+    alb*=mix(vec3(.55,.55,.5),vec3(1.),smoothstep(-1.6,1.4+.8*(g1.r-.5),vP.y)); // 물가의 젖은 띠
+  #endif
+  vec3 E=irradiance(vB0,vB1);
+  #ifdef MAPPED
+    E*=clamp(1.+dot(N-N0,normalize(vec3(-.35,.8,.35)))*1.1,.45,1.6);
+  #endif
+  E+=trainLight(vP,N);
+  float sv=skyVis(vB0); vec3 R=reflect(-V,N);
+  vec3 F0=mix(vec3(.04),alb,uMetal); float nv=max(dot(N,V),0.);
+  vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*fres(nv);
+  vec3 env=skyRough(R,rough)*smoothstep(-.35-rough*.4,.12,R.y)*smoothstep(0.,.55,sv+.05)+(E-sv*.0)*.35*rough;
+  vec3 c=alb*(1.-uMetal*.85)*E+env*F*mix(1.,.55,rough);
+  gl_FragColor=vec4(haze(c,dist),dist);
+}`;
+
+interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; double?: boolean }
+const DEFS: Partial<Record<MatKey, Def>> = {
+  steel: { map: 'floor', avg: 0x565654, scale: 0.45, bump: 0.25, rough: 0.48, roughMap: [0, 0.25], metal: 0.1, grime: 0.3, detail: 0.4 },
+  conc: { map: 'wall', avg: 0x8d8570, scale: 0.4, bump: 0.8, rough: 0.8, roughMap: [0, 0.3], grime: 0.6, detail: 0.8, formwork: true },
+  floor: { map: 'floor', avg: 0x565654, scale: 0.5, bump: 0.5, rough: 0.6, roughMap: [0, 0.3], grime: 0.4, detail: 0.8 },
+  paint: { map: 'floor', avg: 0x565654, scale: 0.6, bump: 0.12, rough: 0.42, roughMap: [0, 0.2], grime: 0.14, detail: 0.15 },
+  metal: { rough: 0.42, metal: 0.45, grime: 0.3 },
+  inox: { map: 'floor', avg: 0x565654, scale: 0.8, bump: 0.08, rough: 0.28, roughMap: [0, 0.2], metal: 0.85, grime: 0.1, detail: 0.15 },
+  wood: { map: 'planks', avg: 0x50433b, scale: 0.55, bump: 0.9, rough: 0.5, roughMap: [0, 0.4], grime: 0.2, detail: 0.9 },
+  rock: { map: 'floor', avg: 0x565654, scale: 0.7, bump: 1.2, rough: 0.55, roughMap: [0, 0.3], grime: 0.5, detail: 1 },
+  bark: { map: 'bark', avg: 0x42362a, scale: 0.8, bump: 1.4, rough: 0.8, roughMap: [0, 0.3], grime: 0.2, detail: 1 },
+  leaf: { rough: 0.6, grime: 0.2, double: true },
+};
+const cache = new Map<string, THREE.Texture>();
+const load = (f: string, srgb: boolean) => { let t = cache.get(f); if (!t) cache.set(f, (t = tex(f, srgb))); return t; };
+
+export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
+  const d = DEFS[k]!, u: Record<string, THREE.IUniform> = {
+    ...U, uScale: { value: d.scale ?? 1 }, uBump: { value: d.bump ?? 0 }, uRough: { value: d.rough }, uMetal: { value: d.metal ?? 0 }, uGrime: { value: d.grime ?? 0 }, uDetail: { value: d.detail ?? 0 },
+    uRoughMap: { value: new THREE.Vector2(...(d.roughMap ?? [0, 0])) }, uAvg: { value: new THREE.Vector3(...new THREE.Color(d.avg ?? 0xffffff).toArray()) }, tD: { value: null }, tN: { value: null }, tR: { value: null },
+  };
+  const defines: Record<string, number> = {};
+  if (d.map) { defines.MAPPED = 1; u.tD.value = load(d.map + '_d', true); u.tN.value = load(d.map + '_n', false); u.tR.value = load(d.map + '_r', false); }
+  if (d.formwork) defines.FORMWORK = 1;
+  return new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT, fragmentShader: FRAG, side: d.double ? THREE.DoubleSide : THREE.FrontSide, name: k });
+}
+
+/** 발광체. uv.x=묶음, uv.y=세기 */
+export const glowMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { ...U }, name: 'glow',
+  vertexShader: `${SITE_VERT} attribute vec3 aCol; varying vec3 vC, vP; varying vec2 vG; void main(){ mat4 m=modelMatrix;
+    #ifdef USE_INSTANCING
+      m=m*instanceMatrix;
+    #endif
+    vec4 w=m*vec4(position,1.); vC=aCol; vP=(uSiteInv*w).xyz; vG=uv; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `${COMMON} varying vec3 vC, vP; varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=vC*(vG.y*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
+});
+/** 유리: 하늘과 주변을 약하게 비추고 안쪽이 보인다 */
+export const glassMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { ...U }, name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  vertexShader: `${SITE_VERT} varying vec3 vP, vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `${COMMON} varying vec3 vP, vN; void main(){ vec3 V=normalize(uCam-vP), N=normalize(vN); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); float F=.05+.95*fres(dot(N,V));
+    float drops=smoothstep(.66,.7,texture2D(uCloudTex,vec2(vP.x+vP.z,vP.y)*1.7).a)*.08;
+    gl_FragColor=vec4(skyRough(R,.05)*F*.7+drops*uBase[3]*.4, clamp(F*.8+.05+drops,0.,1.)); }`,
+});

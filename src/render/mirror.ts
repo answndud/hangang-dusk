@@ -1,0 +1,53 @@
+/** 수평면 하나에 대한 거울상. 화면보다 넓게 그려 두어 물결로 흔들린 반사가 가장자리에서 끊기지 않게 한다. */
+import * as THREE from 'three';
+import { U } from './uniforms';
+
+export class Mirror {
+  static readonly OVERSCAN = 1.22;
+  readonly rt: THREE.WebGLRenderTarget;
+  readonly uniforms: { tMirror: { value: THREE.Texture }; uMirrorVP: { value: THREE.Matrix4 }; uMirrorSize: { value: THREE.Vector3 } };
+  private cam = new THREE.PerspectiveCamera();
+  constructor(private y: number, private scale: number, samples: number) {
+    this.rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, samples });
+    this.uniforms = { tMirror: { value: this.rt.texture }, uMirrorVP: { value: new THREE.Matrix4() }, uMirrorSize: { value: new THREE.Vector3() } };
+  }
+  setSize(w: number, h: number) { this.rt.setSize(Math.max(8, Math.round(w * this.scale)), Math.max(8, Math.round(h * this.scale))); }
+  render(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, hide: THREE.Object3D[]) {
+    const c = this.cam, up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), fw = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    c.position.set(cam.position.x, 2 * this.y - cam.position.y, cam.position.z);
+    c.up.set(up.x, -up.y, up.z); c.lookAt(c.position.x + fw.x, c.position.y - fw.y, c.position.z + fw.z);
+    c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert();
+    const P = c.projectionMatrix.copy(cam.projectionMatrix), k = Mirror.OVERSCAN; P.elements[0] /= k; P.elements[5] /= k;
+    const focal = P.elements[5] * this.rt.height * 0.5;
+    this.uniforms.uMirrorVP.value.multiplyMatrices(P, c.matrixWorldInverse); this.uniforms.uMirrorSize.value.set(this.rt.width, this.rt.height, focal);
+    // 거울면 아래를 잘라내는 비스듬한 가까운 면
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.y + 0.003)).applyMatrix4(c.matrixWorldInverse), cl = new THREE.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant), e = P.elements;
+    const q = new THREE.Vector4((Math.sign(cl.x) + e[8]) / e[0], (Math.sign(cl.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cl.multiplyScalar(2 / cl.dot(q));
+    e[2] = cl.x; e[6] = cl.y; e[10] = cl.z + 1; e[14] = cl.w; c.projectionMatrixInverse.copy(P).invert();
+    const vis = hide.map((o) => o.visible), eye = U.uCam.value.clone(); hide.forEach((o) => (o.visible = false));
+    U.uCam.value.copy(c.position).applyMatrix4(U.uSiteInv.value);
+    const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(); r.render(scene, c); r.setRenderTarget(old);
+    hide.forEach((o, i) => (o.visible = vis[i])); U.uCam.value.copy(eye);
+  }
+}
+/** P: 반사점, V: 눈 쪽 방향, ds: 눈까지 거리 (모두 현장 좌표). uSite: 현장→세계 */
+export const MIRROR_GLSL = /* glsl */ `
+uniform sampler2D tMirror; uniform mat4 uMirrorVP, uSite; uniform vec3 uMirrorSize;
+vec2 mirrorUv(vec3 h){ vec4 q=uMirrorVP*uSite*vec4(h,1.); return q.xy/q.w*.5+.5; }
+/** 기울기 s를 가진 면에서 반사된 빛. hit는 반사된 물체까지의 어림 거리 */
+vec3 mirrorTap(vec3 P, vec3 V, vec2 s, float hit, float lod){
+  vec3 R=reflect(-V,normalize(vec3(-s.x,1.,-s.y))); R.y=max(abs(R.y),.0015);
+  vec2 uv=clamp(mirrorUv(P+R*hit),.002,.998); return min(textureLod(tMirror,uv,lod).rgb,vec3(14.));
+}
+float mirrorHit(vec3 P, vec3 V, float ds){ vec2 uv=clamp(mirrorUv(P),.002,.998); return clamp(textureLod(tMirror,uv,0.).a-ds,.02,5000.); }
+/** 거칠기만큼 위아래로 길게 번진 반사 */
+vec3 mirrorBlur(vec3 P, vec3 V, vec2 s0, float sig, float ds, float jit){
+  float hit=mirrorHit(P,V,ds), k=hit/(hit+ds); vec2 f=normalize(V.xz+1e-5), g=vec2(-f.y,f.x);
+  float step1=2.*sig*3.4/float(TAPS)*k*uMirrorSize.z, lod=clamp(log2(max(step1*.8,1.)),0.,7.);
+  vec3 c=vec3(0.); float w=0.;
+  for(int i=0;i<TAPS;i++){
+    float u=(float(i)+jit)/float(TAPS)*2.-1., a=u*1.7, q=exp(-.5*a*a*1.25), lat=(fract(float(i)*.618+jit*.7)-.5)*1.7;
+    c+=mirrorTap(P,V,s0+f*a*sig+g*lat*sig,hit,lod)*q; w+=q;
+  }
+  return c/w;
+}`;
