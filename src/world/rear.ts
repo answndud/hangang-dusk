@@ -14,7 +14,12 @@ export const BLOCK_Z = -34.9;
 
 export function rear(g: Geo, lights: Light[]) {
   g.at(PERGOLA.x, 0, PERGOLA.z, 0, () => pergola(g)); for (const x of [-2.3, 0, 2.3]) lights.push({ basis: 'park', pos: v3(PERGOLA.x + x, 2.52, PERGOLA.z), dir: v3(0, -1, 0), power: 2.6, n: 0.8, range: 14 });
-  toilet(g, lights); water(g); levee(g); stairs(g, lights); gate(g, lights); barrier(g);
+  toilet(g, lights); water(g); levee(g); stairs(g, lights); gate(g, lights); barrier(g); for (const [x, z, a] of UPLIGHTS) uplight(g, lights, x, z, a);
+}
+/** 나무를 아래에서 비추는 바닥등: x, z, 비추는 쪽 각도 */
+const UPLIGHTS: [number, number, number][] = [[-14.4, -21.2, 0.8], [3.9, -19, 0.8], [-13.4, -31, 2.2], [-39.2, -18.6, 0.7], [-60.2, -29.8, 0.8], [32.2, -11.9, -0.8], [26.6, 4, -0.8]];
+function uplight(g: Geo, lights: Light[], x: number, z: number, a: number) {
+  const d = v3(-Math.sin(a) * 0.42, 1, -Math.cos(a) * 0.42).normalize(); g.use('metal', DARK); g.cyl(0.1, 0.1, 0.1, x, 0, z, 18); g.cyl(0.13, 0.13, 0.02, x, 0, z, 18); g.glow(GLOW.park, 3.5, rgb(0xffd8a0), () => g.cyl(0.075, 0.075, 0.004, x, 0.1, z, 18)); lights.push({ basis: 'park', pos: v3(x, 0.14, z), dir: d, power: 34, n: 5, range: 14 });
 }
 function pergola(g: Geo) {
   const { w, d } = PERGOLA, H = 2.7, r = rng(5); g.use('metal', rgb(0x3b4144)); for (const x of [-w / 2 + 0.5, 0, w / 2 - 0.5]) for (const z of [-d / 2 + 0.4, d / 2 - 0.4]) { g.box(0.12, H, 0.12, x, H / 2, z, { seg: 0.4 }); g.box(0.26, 0.02, 0.26, x, 0.01, z); } for (const z of [-d / 2 + 0.4, d / 2 - 0.4]) g.box(w, 0.2, 0.1, 0, H + 0.02, z, { seg: 0.5 });

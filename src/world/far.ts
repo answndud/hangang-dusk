@@ -57,7 +57,7 @@ export function createFar(): THREE.Group {
     void main(){ vec3 V=uCam-vP; float d=length(V); vec3 n=normalize(vN); int k=int(vI.y+.5);
       vec3 E=uBase[1]*(.45+.3*n.y)+mix(uBase[2],uBase[0],smoothstep(-.6,.9,dot(n.xz,SUN)))*.38; vec3 c;
       if(k==3){ c=E*vec3(.05,.062,.09)*vI.z; gl_FragColor=vec4(mix(uHaze,c,exp(-d*.00013)),d); return; }
-      if(k==7){ c=E*mix(vec3(.085,.075,.046),vec3(.052,.060,.034),texture2D(uCloudTex,vP.xz*.013).r)*vI.z*(.45+.7*texture2D(uCloudTex,vP.xz*.09).a+.4*texture2D(uCloudTex,vP.xz*.43).a); gl_FragColor=vec4(haze(c,d),d); return; }
+      if(k==7){ c=E*mix(vec3(.085,.075,.046),vec3(.052,.060,.034),texture2D(uCloudTex,vP.xz*.013).r)*vI.z*mix(1.05,1.,smoothstep(90.,260.,abs(vP.x+10.)))*(.45+.7*texture2D(uCloudTex,vP.xz*.09).a+.4*texture2D(uCloudTex,vP.xz*.43).a); gl_FragColor=vec4(haze(c,d),d); return; }
       c=E*vec3(.018,.030,.058)*vI.z;
       if(k<2){
         bool ap=k==0; vec2 cell=ap?vec2(3.4,2.85):vec2(2.1,3.7), q=vUv2/cell, id=floor(q), f=fract(q), w=fwidth(q); float s=vI.x*97.;

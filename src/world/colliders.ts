@@ -23,7 +23,7 @@ for (const s of [-1, 1]) circles.push([BRIDGE.x + s * 8.3, -20, 1.92]);
 { const local = (o: { x: number; z: number; ry: number }, x: number, z: number, w: number, d: number) => { const c = Math.cos(o.ry), s = Math.sin(o.ry); box(o.x + x * c + z * s, o.z - x * s + z * c, w, d, o.ry); }; local(TRUCK, 0, 0, 5.5, 2.0); local(TRUCK, 0.71, 1.05, 2.9, 0.42); local(KIOSK, 0, 0.1, 3.0, 2.6); for (const s of [-1.62, 1.62]) local(KIOSK, s, 1.15, 0.46, 0.46); local(VEND, 0, 0, 2.05, 0.8); local(DELIVERY, 0, 0, 1.8, 0.6); }
 for (const [x, z] of ROUNDS) circles.push([x, z, 0.62]); for (const [x, z] of POLES) box(x, z, 0.44, 0.44); box(-39.8, -1.6, 0.66, 0.6, 0.35); box(-34.9, -9.7, 0.66, 0.6, 0.2);
 // 다리 아래
-circles.push([COURT.x, COURT.z - 1, 0.32]); box(COURT.x, COURT.z - 2.55, 13.8, 0.9); for (const [k, x, z, ry] of GYM) if (k === 4) box(x, z, 3.2, 0.2, ry); else circles.push([x, z, k === 0 ? 0.8 : 0.62]); for (const [x, z, ry] of DECKS) box(x, z, 2.66, 1.95, ry); for (const [x, z] of JANGGI) circles.push([x, z, 0.98]); for (const [x, z, r] of UNDER_BENCHES) box(x, z, 1.85, 0.6, r); for (const [x, z] of FLOODS) circles.push([x, z, 0.16]); box(-89.4, -13.6, 0.85, 0.12, -0.5); box(-82.4, -5.4, 0.85, 0.12, 0.7);
+circles.push([COURT.x, COURT.z - 1, 0.32]); box(COURT.x, COURT.z - 2.55, 13.8, 0.9); for (const [k, x, z, ry] of GYM) if (k === 4) box(x, z, 3.2, 0.2, ry); else circles.push([x, z, k === 0 ? 0.8 : 0.62]); for (const [x, z, ry] of DECKS) box(x, z, 2.66, 1.95, ry); box(-79.07, 4.6, 0.7, 1.5); box(-28.2, -14.9, 1.8, 1.2); box(-106.4, 0.2, 1.4, 0.9); for (const [x, z] of JANGGI) circles.push([x, z, 0.98]); for (const [x, z, r] of UNDER_BENCHES) box(x, z, 1.85, 0.6, r); for (const [x, z] of FLOODS) circles.push([x, z, 0.16]); box(-89.4, -13.6, 0.85, 0.12, -0.5); box(-82.4, -5.4, 0.85, 0.12, 0.7);
 // 광장 뒤쪽
 for (const x of [-1, 0, 1]) for (const z of [-1, 1]) box(PERGOLA.x + x * (PERGOLA.w / 2 - 0.5), PERGOLA.z + z * (PERGOLA.d / 2 - 0.4), 0.2, 0.2); for (const x of [-2, 1]) box(PERGOLA.x + x, PERGOLA.z - 0.95, 1.85, 0.6); box(PERGOLA.x + 3.05, PERGOLA.z + 0.25, 0.6, 1.85);
 for (const s of [-1, 1]) box(TOILET.x + s * (TOILET.w / 2 - 1.85), TOILET.z, 3.8, TOILET.d + 0.1); box(TOILET.x, TOILET.z - TOILET.d / 2 + 0.5, 2.2, 0.9); box(WATER[0], WATER[1], 1.2, 0.6, WATER[2]); box(GATE.x, BLOCK_Z - 0.2, 4.6, 1.3);
@@ -37,7 +37,7 @@ export const WALK = { x0: -106, x1: 40, z0: -34, z1: SHORE.railZ - 0.06 };
 const R = 0.27;
 /** 걸어간 자리를 물체 밖으로 밀어낸다. 모서리에서는 미끄러진다. */
 export function resolve(p: { x: number; z: number }) {
-  for (let it = 0; it < 3; it++) {
+  for (let it = 0; it < 10; it++) { const ox0 = p.x, oz0 = p.z;
     for (const b of boxes) {
       const dx = p.x - b.x, dz = p.z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, ox = b.hw + R - Math.abs(u), oz = b.hd + R - Math.abs(v); if (ox <= 0 || oz <= 0) continue;
       let nu = u, nv = v; if (ox < oz) nu = Math.sign(u || 1) * (b.hw + R); else nv = Math.sign(v || 1) * (b.hd + R);
@@ -45,5 +45,6 @@ export function resolve(p: { x: number; z: number }) {
     }
     for (const [x, z, r] of circles) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r + R) { const k = (r + R) / (d || 1e-6); p.x = x + dx * k; p.z = z + dz * k; } }
     p.x = Math.min(WALK.x1, Math.max(WALK.x0, p.x)); p.z = Math.min(WALK.z1 - R, Math.max(WALK.z0, p.z));
+    if (Math.abs(p.x - ox0) + Math.abs(p.z - oz0) < 1e-5) break;
   }
 }

@@ -47,7 +47,7 @@ void main(){
     } else rough=clamp(uRough+uRoughMap.x,.04,1.);
   #endif
   #ifdef TURF
-    { float a=texture2D(uCloudTex,vP.xz*.21).b, b=texture2D(uCloudTex,vP.xz*1.7).a, c=texture2D(uCloudTex,vP.xz*.031).g; alb=mix(mix(vec3(.085,.075,.046),vec3(.052,.060,.034),texture2D(uCloudTex,vP.xz*.013).r),mix(vec3(.040,.062,.018),vec3(.115,.095,.042),smoothstep(.34,.66,a*.55+c*.45)),.6*smoothstep(-84.,-52.,vP.x)*(1.-smoothstep(26.,58.,vP.x)))*(.45+1.1*b); }
+    { float a=texture2D(uCloudTex,vP.xz*.21).b, b=texture2D(uCloudTex,vP.xz*1.7).a, c=texture2D(uCloudTex,vP.xz*.031).g; alb=mix(mix(vec3(.085,.075,.046),vec3(.052,.060,.034),texture2D(uCloudTex,vP.xz*.013).r),mix(vec3(.040,.062,.018),vec3(.115,.095,.042),smoothstep(.34,.66,a*.55+c*.45)),.6*smoothstep(-84.,-52.,vP.x)*(1.-smoothstep(26.,58.,vP.x)))*(.55+1.9*b*b+.9*texture2D(uCloudTex,vP.xz*.55+.3).b)*1.02; }
   #endif
   #ifdef TILES
     { vec2 q=vUv2/.6, f=(.5-abs(fract(q)-.5))*.6, w=fwidth(vUv2)+1e-4; alb*=(.93+.1*hash12(floor(q)))*(1.-.5*max(clamp((.003-f.x)/w.x+.5,0.,1.)*min(1.,.006/w.x),clamp((.003-f.y)/w.y+.5,0.,1.)*min(1.,.006/w.y))); }

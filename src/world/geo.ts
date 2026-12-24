@@ -143,7 +143,7 @@ export class Geo {
   get vertexCount() { let n = 0; for (const p of this.parts.values()) n += p.pos.length / 3; return n; }
 }
 
-export interface Light { basis: 'store' | 'park' | 'orange' | 'green' | 'road'; pos: THREE.Vector3; dir: THREE.Vector3; power: number; /** 빔 폭: cos^n */ n: number; rect?: [THREE.Vector3, THREE.Vector3]; range: number }
+export interface Light { basis: 'store' | 'park' | 'orange' | 'green' | 'road'; pos: THREE.Vector3; dir: THREE.Vector3; power: number; /** 빔 폭: cos^n */ n: number; rect?: [THREE.Vector3, THREE.Vector3]; range: number; /** 끝으로 갈수록 0이 되게 한다 */ fade?: boolean }
 /** 한 번 만들어 여러 자리에 놓는 덩어리. 빛은 bakeAt번째 자리에서 굽는다. */
 export interface Chunk { name: string; geo: Geo; z: number[]; bakeAt: number; lights: Light[] }
 export { V as v3 };

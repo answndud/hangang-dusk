@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { rng } from '../core/rng';
 import { GROUND_MAPS } from '../world/static';
+import { LEVEE } from '../world/rear';
 import { planting, type Plant } from '../world/planting';
+import { MATS, TENTS } from '../world/east';
 import { ZONES, zoneAt } from '../world/zones';
 import type { Eye } from './batch';
 import { COMMON } from './glsl';
@@ -17,9 +19,9 @@ class Leaves {
   geometry() { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('color3', new THREE.Float32BufferAttribute(this.col, 3)); g.setIndex(this.idx); return g; }
 }
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-function shrub(): Leaves {
+function shrub(count: number, big: number): Leaves {
   const l = new Leaves(), r = rng(12); { const b = 0; for (let j = 0; j <= 5; j++) for (let i = 0; i <= 10; i++) { const a = (i / 10) * 6.283, e = (j / 5) * 1.5708, k = 0.8 + 0.06 * Math.sin(i * 5 + j * 3), d = V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)); l.pos.push(d.x * k, d.y * k * 1.2, d.z * k); l.nor.push(d.x, d.y, d.z); l.col.push(0.22, 0.2, 0); if (i && j) { const q = b + j * 11 + i; l.idx.push(q, q - 11, q - 12, q, q - 12, q - 1); } } }
-  for (let i = 0; i < 330; i++) { const a = r() * 6.283, y = r() ** 0.8, q = Math.sqrt(1 - y * y), lump = 0.86 + 0.16 * Math.sin(a * 3 + y * 5) * Math.cos(y * 7 + a), k = lump * (0.84 + r() * 0.2), d = V(q * Math.cos(a), y, q * Math.sin(a)), c = V(d.x * k, d.y * k * 1.2 + 0.03, d.z * k), t = V(r() - 0.5, r() - 0.3, r() - 0.5).addScaledVector(d, 0.7).normalize(), s = t.clone().cross(d).normalize(), L = 0.13 + r() * 0.07, n = d.clone().multiplyScalar(0.8).add(V((r() - 0.5) * 0.7, 0.3 + (r() - 0.5) * 0.7, (r() - 0.5) * 0.7)).normalize(), sh = (0.35 + 0.65 * Math.min(1, y * 1.3 + 0.1)) * (0.35 + 0.65 * ((k - 0.62) / 0.42)), h = r(); l.strip((v) => c.clone().addScaledVector(t, (v - 0.3) * L), s, (v) => 0.036 * Math.sin(Math.min(1, 0.12 + v * 0.88) * Math.PI), 2, n, () => [sh, h, 0.012]); }
+  for (let i = 0; i < count; i++) { const a = r() * 6.283, y = r() ** 0.8, q = Math.sqrt(1 - y * y), lump = 0.86 + 0.16 * Math.sin(a * 3 + y * 5) * Math.cos(y * 7 + a), k = lump * (0.84 + r() * 0.2), d = V(q * Math.cos(a), y, q * Math.sin(a)), c = V(d.x * k, d.y * k * 1.2 + 0.03, d.z * k), t = V(r() - 0.5, r() - 0.3, r() - 0.5).addScaledVector(d, 0.7).normalize(), s = t.clone().cross(d).normalize(), L = (0.13 + r() * 0.07) * big, n = d.clone().multiplyScalar(0.8).add(V((r() - 0.5) * 0.7, 0.3 + (r() - 0.5) * 0.7, (r() - 0.5) * 0.7)).normalize(), sh = (0.35 + 0.65 * Math.min(1, y * 1.3 + 0.1)) * (0.35 + 0.65 * ((k - 0.62) / 0.42)), h = r(); l.strip((v) => c.clone().addScaledVector(t, (v - 0.3) * L), s, (v) => 0.036 * big * Math.sin(Math.min(1, 0.12 + v * 0.88) * Math.PI), 2, n, () => [sh, h, 0.012]); }
   return l;
 }
 function pampa(): Leaves {
@@ -31,11 +33,11 @@ function pampa(): Leaves {
 const FRAG = `${COMMON} varying vec3 vP, vE, vK; varying float vS; void main(){ float d=length(uCam-vP); vec3 c=vK*(vE+trainLight(vP,vec3(0.,1.,0.))); gl_FragColor=vec4(haze(c,d),d); }`;
 function plantMesh(l: Leaves, list: Plant[], cols: [string, string], maps: THREE.DataTexture[], name: string): THREE.Mesh {
   const g = l.geometry(); g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(([x, z, k, a]) => [x, z, k, a])), 4)); g.setAttribute('iSeed', new THREE.InstancedBufferAttribute(new Float32Array(list.map((p) => p[4])), 1)); g.instanceCount = list.length;
-  const b = new THREE.Box3(); for (const [x, z] of list) b.expandByPoint(V(x, 0, z)); b.expandByScalar(2); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
+  const b = new THREE.Box3(); for (const [x, z] of list) b.expandByPoint(V(x, 0, z)); b.expandByScalar(2); b.max.y = 8; g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, side: THREE.DoubleSide, uniforms: { ...U, tA0: { value: maps[0] }, tA1: { value: maps[1] } },
     vertexShader: `${COMMON} ${LIGHT} uniform mat4 uSiteInv; attribute vec4 iPos; attribute float iSeed; attribute vec3 color3; varying vec3 vP, vE, vK; varying float vS;
       void main(){ float c=cos(iPos.w), s=sin(iPos.w); vec3 p=position*iPos.z; p.xz=mat2(c,-s,s,c)*p.xz; vec3 n=normal; n.xz=mat2(c,-s,s,c)*n.xz; p.xz+=iPos.xy+color3.b*vec2(sin(uTime*1.1+iPos.x*.7+position.y),cos(uTime*.83+iPos.y*.6))*.6;
-        vP=p; vec2 o=iPos.xy+normalize(n.xz+1e-4)*iPos.z*1.25; vE=floorLight(o,vS); vE*=.62+.5*n.y; vK=mix(${cols[0]},${cols[1]},color3.g*.75+iSeed*.25)*color3.r*(.8+.4*iSeed); gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.); }`,
+        vP=p; p.y+=max(0.,(${n3(LEVEE.toe)}-iPos.y)*${n3(LEVEE.h / (LEVEE.toe - LEVEE.crest))}); vP=p; vec2 o=iPos.xy+normalize(n.xz+1e-4)*iPos.z*1.25; o.y=max(o.y,${n3(LEVEE.toe + 0.6)}); vE=floorLight(o,vS); vE*=.62+.5*n.y; vK=mix(${cols[0]},${cols[1]},color3.g*.75+iSeed*.25)*color3.r*(.8+.4*iSeed); gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.); }`,
     fragmentShader: FRAG })); m.name = name; return m;
 }
 /** 카메라 앞쪽을 따라다니는 잔디. 자리는 격자에 고정되어 걸어도 미끄러지지 않는다 */
@@ -48,7 +50,7 @@ function grassMesh(maps: THREE.DataTexture[], zone: THREE.Texture): THREE.Mesh {
     vertexShader: `${COMMON} ${LIGHT} uniform mat4 uSiteInv; uniform sampler2D tZone; uniform vec2 uMid; attribute vec2 iAt; attribute vec3 color3; varying vec3 vP, vE, vK; varying float vS;
       void main(){ vec2 lo=uMid-${n3(n * STEP / 2)}, q=lo+mod(iAt-lo,${n3(n * STEP)}); vec4 z=(texture2D(tZone,(q-vec2(${n3(ZONES.x0)},${n3(ZONES.z0)}))/vec2(${n3(ZONES.x1 - ZONES.x0)},${n3(ZONES.z1 - ZONES.z0)}))-.5)*4.;
         vec4 n1=texture2D(uCloudTex,q*.031), n2=texture2D(uCloudTex,q*.21+.3); float bare=smoothstep(.60,.72,n2.g*.6+n1.b*.4), h=hash12(floor(iAt*97.)+3.), d=length(q-uCam.xz), k=smoothstep(.02,.16,z.r)*(1.-bare)*smoothstep(${n3(SPAN * 0.5)},${n3(SPAN * 0.3)},length(q-uMid))*(.65+.7*h)*step(length(q-uMid),${n3(SPAN * 0.5)});
-        if(k<.05){ gl_Position=vec4(2.,2.,2.,1.); return; }
+        ${[...MATS, ...TENTS].map(([x, z, a]) => `{ vec2 m=q-vec2(${n3(x)},${n3(z)}); m=vec2(m.x*${n3(Math.cos(a))}-m.y*${n3(Math.sin(a))},m.x*${n3(Math.sin(a))}+m.y*${n3(Math.cos(a))}); if(abs(m.x)<1.02&&abs(m.y)<.78) k=0.; }`).join('')} if(k<.05){ gl_Position=vec4(2.,2.,2.,1.); return; }
         float a=h*6.283, c=cos(a), s=sin(a); vec3 p=position; p.xz=mat2(c,-s,s,c)*p.xz; p*=vec3(1.,k*(.8+.5*n2.b),1.); p.xz*=1.+.25*min(d*.2,1.); p.xz+=q+color3.b*vec2(sin(uTime*1.7+q.x*2.),cos(uTime*1.3+q.y*2.));
         float dry=smoothstep(.36,.66,n2.b*.55+n1.a*.45); vP=p; vE=floorLight(q,vS); vK=mix(mix(vec3(.030,.062,.014),vec3(.066,.090,.022),color3.g),mix(vec3(.105,.085,.032),vec3(.150,.122,.055),color3.g),dry*.75+step(.86,color3.g)*.25)*color3.r; vK+=vec3(.02)*step(.8,color3.r)*h; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.); }`,
     fragmentShader: FRAG })); m.frustumCulled = false; m.name = 'grass'; return m;
@@ -56,8 +58,8 @@ function grassMesh(maps: THREE.DataTexture[], zone: THREE.Texture): THREE.Mesh {
 export class Foliage {
   readonly group = new THREE.Group(); readonly grass: THREE.Mesh; private plants: THREE.Mesh[] = [];
   constructor(maps: THREE.DataTexture[], zone: THREE.Texture) {
-    const { shrubs, pampas } = planting(), S = shrub(), Q = pampa(), cells = (l: Plant[]) => { const m = new Map<string, Plant[]>(); for (const p of l) { const k = `${Math.floor(p[0] / 30)},${Math.floor(p[1] / 24)}`; m.set(k, [...(m.get(k) ?? []), p]); } return [...m.values()]; };
-    for (const c of cells(shrubs)) this.plants.push(plantMesh(S, c, ['vec3(.020,.034,.012)', 'vec3(.052,.070,.022)'], maps, 'shrub')); for (const c of cells(pampas)) this.plants.push(plantMesh(Q, c, ['vec3(.060,.056,.022)', 'vec3(.330,.270,.185)'], maps, 'pampas'));
+    const { shrubs, pampas, bank } = planting(), S = shrub(230, 1.2), F = shrub(64, 2.1), Q = pampa(), cells = (l: Plant[]) => { const m = new Map<string, Plant[]>(); for (const p of l) { const k = `${Math.floor(p[0] / 30)},${Math.floor(p[1] / 24)}`; m.set(k, [...(m.get(k) ?? []), p]); } return [...m.values()]; };
+    for (const c of cells(shrubs)) this.plants.push(plantMesh(S, c, ['vec3(.020,.034,.012)', 'vec3(.052,.070,.022)'], maps, 'shrub')); for (const c of cells(bank)) this.plants.push(plantMesh(F, c, ['vec3(.022,.032,.012)', 'vec3(.070,.066,.024)'], maps, 'bank')); for (const c of cells(pampas)) this.plants.push(plantMesh(Q, c, ['vec3(.060,.056,.022)', 'vec3(.330,.270,.185)'], maps, 'pampas'));
     this.grass = grassMesh(maps, zone); this.group.add(...this.plants, this.grass);
   }
   /** 가까이에 잔디가 없으면 잔디 잎을 그리지 않고, 거울에서는 먼 관목을 뺀다 */

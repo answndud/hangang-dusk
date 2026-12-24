@@ -96,15 +96,15 @@ function worker() {
         L.copy(q).sub(p); const d = L.length(); if (d > l.range || d < 0.03) continue; L.divideScalar(d);
         const cn = L.dot(n), cl = -L.dot(l.dir); if (cn <= 0 || cl <= 0) continue;
         let I = l.power * cl ** l.n; if (l.rect) I *= l.rect[0].length() * l.rect[1].length();
-        const e = (I * cn) / Math.max(d * d, 0.05) / Math.PI; if (e < 2e-5) continue;
+        if (l.fade) I *= (1 - (d / l.range) ** 4) ** 2; const e = (I * cn) / Math.max(d * d, pick ? 0.6 : 0.05) / Math.PI; if (e < 2e-5) continue;
         if (hitFar(p, L, d - 0.06)) continue;
         acc[BASIS[l.basis]] += (e * w * k) / ns;
       }
     }
   };
-  const N2 = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Vector3();
-  const gather = (p: THREE.Vector3, n: THREE.Vector3, acc: Float64Array, rays: number) => {
-    acc.fill(0); direct(p, n, 1, acc, 10, false);
+  const NB = new THREE.Vector3(), N2 = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Vector3();
+  const gather = (p: THREE.Vector3, n: THREE.Vector3, acc: Float64Array, rays: number, thin = false) => {
+    acc.fill(0); direct(p, n, 1, acc, 10, false); if (thin) { NB.copy(n).negate(); direct(p, NB, 0.7, acc, 10, false); } // 얇은 잎은 뒤에서 온 빛도 비친다
     const m = Math.round(Math.sqrt(rays));
     for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
       O.copy(p); M.copy(n); let w = 1 / (m * m);
@@ -136,7 +136,7 @@ function worker() {
     const out = new Uint8Array((job.to - job.from) * 8); seed = job.from * 7919 + 13;
     if (job.kind === 'v') {
       const c = chunks[job.chunk], p = c.geo.parts.get(job.mat)!, q0 = insetOf(job.chunk, job.mat), rays = Math.max(4, RAYS * effort(c.name, job.mat));
-      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, 0.012); gather(P, Nn, acc, rays); enc(acc, out, (i - job.from) * 8); }
+      for (let i = job.from; i < job.to; i++) { Nn.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); P.set(q0[i * 3] + c.x, q0[i * 3 + 1], q0[i * 3 + 2] + c.z[c.bakeAt]).addScaledVector(Nn, 0.012); gather(P, Nn, acc, rays, job.mat === 'leaf'); enc(acc, out, (i - job.from) * 8); }
     } else {
       const m = GROUND_MAPS[job.map], [w] = mapSize(m); Nn.set(0, 1, 0);
       for (let i = job.from; i < job.to; i++) { P.set(m.x0 + ((i % w) + 0.5) * m.cell, 0.006, m.z0 + (Math.floor(i / w) + 0.5) * m.cell); gather(P, Nn, acc, RAYS); enc(acc, out, (i - job.from) * 8); }
