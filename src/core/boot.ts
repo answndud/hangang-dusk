@@ -8,15 +8,16 @@ const start = $('start'), go = $('go') as HTMLButtonElement, note = $('note');
 export const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 document.body.classList.toggle('touch', touchOnly);
 
-let shown = 0;
-/** 0~1. 뒤로 가지 않는다 */
-export function progress(v: number) {
-  shown = Math.max(shown, Math.min(1, v)); const p = Math.round(shown * 100);
+let shown = 0, work = 0, net = 0;
+function show() {
+  shown = Math.max(shown, Math.min(1, work * 0.6 + net * 0.4)); const p = Math.round(shown * 100);
   go.style.setProperty('--p', `${p}%`); go.textContent = `불러오는 중 ${p}%`;
 }
-/** 긴 계산 사이에 화면을 한 번 그리게 둔다. 가려진 탭에서는 그리기를 기다리지 않는다 */
+/** 받은 정도 0~1 */
+export function downloaded(v: number) { net = Math.max(net, v); if (start.dataset.state === 'loading') show(); }
+/** 장면을 만든 정도 0~1을 적고, 긴 계산 사이에 화면을 한 번 그리게 둔다. 가려진 탭에서는 그리기를 기다리지 않는다 */
 export async function breathe(v: number) {
-  progress(v);
+  work = v; show();
   await new Promise<void>((ok) => { const t = setTimeout(ok, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(ok); }); });
 }
 /** 다 열렸다. wait이면 시작 단추를 누를 때까지 안내를 남긴다 */

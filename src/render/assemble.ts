@@ -1,5 +1,7 @@
 /** Geo와 구운 빛을 화면에 올릴 메시로 바꾼다. */
 import * as THREE from 'three';
+import head from '../../assets/bake/light.json';
+import { baked } from '../core/assets';
 import { setClerk } from '../world/clerk';
 import { Geo, type MatKey, type Part } from '../world/geo';
 import { nearGoods } from '../world/goods';
@@ -9,6 +11,7 @@ import { UNLIT, signature, staticChunks } from '../world/static';
 import { Chunked, type Eye, Sorted, layout } from './batch';
 import { type Lit, borrow, doorway } from './borrow';
 import { glassMaterial, glowMaterial, solidMaterial } from './materials';
+import { split } from './planes';
 
 const mats = new Map<MatKey, THREE.Material>();
 export const materialOf = (k: MatKey) => { let m = mats.get(k); if (!m) mats.set(k, (m = k === 'glow' ? glowMaterial() : k === 'glass' ? glassMaterial() : solidMaterial(k))); return m; };
@@ -26,7 +29,6 @@ export function toBuffer(p: Part, bake?: Bake, index: number[] = p.idx): THREE.B
 }
 /** 불빛은 작아도 눈에 띈다 */
 const BOOST: Partial<Record<MatKey, number>> = { glow: 40, sign: 1.6, glass: 3, goods: 1.6 };
-const split = (raw: Uint8Array): [Uint8Array, Uint8Array] => { const n = raw.length / 8, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { a[i * 4 + c] = raw[i * 8 + c]; b[i * 4 + c] = raw[i * 8 + 4 + c]; } return [a, b]; };
 
 /** 여러 덩어리의 같은 재질을 하나로 잇는다 */
 function join(list: { p: Part; x: number; bake?: Bake }[]): { p: Part; bake?: Bake } {
@@ -41,7 +43,7 @@ function join(list: { p: Part; x: number; bake?: Bake }[]): { p: Part; bake?: Ba
   const n = out.pos.length / 3, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4); let o = 0; for (const { bake } of list) { a.set(bake![0], o); b.set(bake![1], o); o += bake![0].length; } return { p: out, bake: [a, b] };
 }
 export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8Array[]; look: (eye: Eye, near?: boolean) => void }> {
-  const base = import.meta.env.BASE_URL, [clerk, head, bin] = await Promise.all([fetch(`${base}bake/clerk.bin`).then((r) => r.arrayBuffer()), fetch(`${base}bake/light.json`).then((r) => r.json()) as Promise<{ signature: string; parts: { key: string; bytes: number }[] }>, fetch(`${base}bake/light.bin`).then((r) => r.arrayBuffer())]);
+  const [clerk, bin] = await Promise.all([baked.clerk, baked.light]);
   setClerk(clerk); const chunks = staticChunks(), raw = new Map<string, Uint8Array>(); let o = 0; for (const p of head.parts) { raw.set(p.key, new Uint8Array(bin, o, p.bytes)); o += p.bytes; }
   if (signature(chunks) !== head.signature) console.warn('형태가 바뀐 뒤 빛을 다시 굽지 않았습니다. npm run bake 를 실행하세요.');
   // 어디서나 그리는 것, 매장 가까이에서만 그리는 것, 그 밖에서만 그리는 것을 따로 묶는다

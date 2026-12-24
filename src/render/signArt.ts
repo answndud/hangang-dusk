@@ -1,13 +1,14 @@
 /** 간판, 안내문, 상품 포장. 모두 코드로 그리며 상호와 상품은 지어낸 것이다. */
 import * as THREE from 'three';
+import { fonts as files } from '../core/assets';
 import { rng } from '../core/rng';
 import { GOODS } from '../world/goodsMap';
 import { ATLAS, ATLAS_H, DIRS, SIGNS } from '../world/signs';
 import { goodsCanvas, goodsTexture } from './goodsArt';
 
-const B = import.meta.env.BASE_URL, KR = "'SignKR','SignLatin',sans-serif", FAT = "'SignFat','SignFatLatin','SignKR',sans-serif";
+const KR = "'SignKR','SignLatin',sans-serif", FAT = "'SignFat','SignFatLatin','SignKR',sans-serif";
 async function fonts() {
-  await Promise.all(([['SignKR', 'noto-kr-700'], ['SignLatin', 'noto-latin-700'], ['SignFat', 'blackhan-kr'], ['SignFatLatin', 'blackhan-latin']] as const).map(async ([n, f]) => { const x = new FontFace(n, `url(${B}font/${f}.woff2)`, { weight: '100 900' }); await x.load(); document.fonts.add(x); }));
+  await Promise.all(([['SignKR', 'noto-kr-700'], ['SignLatin', 'noto-latin-700'], ['SignFat', 'blackhan-kr'], ['SignFatLatin', 'blackhan-latin']] as const).map(async ([n, f]) => { const x = new FontFace(n, await files.get(f)!, { weight: '100 900' }); await x.load(); document.fonts.add(x); }));
 }
 export async function signTexture(): Promise<{ signs: THREE.CanvasTexture; goods: THREE.CanvasTexture }> {
   await fonts();

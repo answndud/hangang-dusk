@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GraphicsError, breathe, failed, opened } from './core/boot';
+import { onDownload } from './core/assets';
+import { GraphicsError, breathe, downloaded, failed, opened } from './core/boot';
 import { type Params, params, parseParams } from './core/params';
 import { Viewpoint } from './core/viewpoint';
 import { Walker } from './core/walker';
@@ -116,4 +117,5 @@ async function start() {
     traffic.update(clock, params.train === null ? null : trainParamToZ(params.train)); draw(dt);
   });
 }
+onDownload(downloaded);
 start().catch(failed);

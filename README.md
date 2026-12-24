@@ -10,8 +10,8 @@
 
 설치 없이 위 주소를 열고 `걷기 시작`을 누르면 된다.
 
-- 키보드와 마우스가 있는 컴퓨터가 필요하다. 터치로 걷는 조작은 없어서 휴대폰에서는 돌아다닐 수 없다.
-- 처음 열 때 25MB쯤을 내려받고, 빛과 바닥을 준비하느라 화면이 뜨기까지 시간이 걸린다.
+- 걸으려면 키보드와 마우스가 있는 컴퓨터가 필요하다. 휴대폰에서는 화면을 끌어 둘러보고 저녁 시간을 바꿀 수만 있다.
+- 처음 열 때 8MB쯤을 내려받는다. 다음부터는 브라우저에 보관한 파일을 쓴다.
 - 버벅이면 Esc로 마우스를 풀고 아래 막대에서 화질을 낮춘다.
 
 보고 싶은 자리로 바로 가는 링크다. 시각을 지정해 두어서 저녁은 그 순간에 멈춰 있고, 걸어 다닐 수는 있다.
@@ -105,12 +105,12 @@ npm run dev
 
 ## 만드는 사람을 위해
 
-간접광은 미리 계산해 `public/bake/`에 넣어 두었다. 색이 아니라 빛 여덟 갈래가 닿는 비율을 담고 있어서 시각을 바꿔도 다시 구울 필요가 없다. 건물이나 시설물의 형태를 바꾸면 다시 굽는다.
+간접광은 미리 계산해 `assets/bake/`에 넣어 두었다. 색이 아니라 빛 여덟 갈래가 닿는 비율을 담고 있어서 시각을 바꿔도 다시 구울 필요가 없다. 건물이나 시설물의 형태를 바꾸면 다시 굽는다.
 
 | 명령 | 하는 일 |
 |---|---|
 | `npm run bake` | 간접광 다시 굽기. `ONLY=store,yard`로 일부만, `RAYS=16`으로 초안 품질, `WORKERS=8`로 코어 수에 맞추기 |
-| `npm run clerk` | 편의점 점원 다시 빚기(`tools/bake/sculpt.ts` → `public/bake/clerk.bin`). 끝나면 `ONLY=goods,shop npm run bake` |
+| `npm run clerk` | 편의점 점원 다시 빚기(`tools/bake/sculpt.ts` → `assets/bake/clerk.bin`). 끝나면 `ONLY=goods,shop npm run bake` |
 | `npm run capture -- 폴더 "view=1&time=15"` | 고정 시점 캡처 |
 | `node tools/interact.mjs` | 걷기, 충돌, 편의점 드나들기, 시간 막대, 화질 전환 확인 |
 | `node tools/motion.mjs` | 전동차의 속도와 간격 검사 |
@@ -123,7 +123,7 @@ npm run dev
 
 ### 배포
 
-`main`에 올리면 Cloudflare Pages(프로젝트 `hangang-dusk`)가 `npm run build`를 돌려 https://hangang-dusk.pages.dev 에 `dist/`를 올린다. 다른 브랜치는 올리지 않는다. 구운 빛과 점원은 `public/bake/`의 파일을 그대로 쓰므로, 형태를 바꿨다면 다시 구운 파일까지 커밋해야 한다.
+`main`에 올리면 Cloudflare Pages(프로젝트 `hangang-dusk`)가 `npm run build`를 돌려 https://hangang-dusk.pages.dev 에 `dist/`를 올린다. 다른 브랜치는 올리지 않는다. 구운 빛과 점원은 `assets/bake/`의 파일을 그대로 쓰므로, 형태를 바꿨다면 다시 구운 파일까지 커밋해야 한다.
 
 Three.js(WebGL2), TypeScript, Vite로 만들었다. 서버에서 도는 코드는 없다.
 

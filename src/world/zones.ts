@@ -46,12 +46,13 @@ const PADS: [number, number, number, number][] = [[-5, -18.6, 9, 5], [-48.6, -29
 
 export const ZONES = { x0: -125, x1: 60, z0: -60, z1: 20, cell: 0.25 } as const;
 const W = (ZONES.x1 - ZONES.x0) / ZONES.cell, H = (ZONES.z1 - ZONES.z0) / ZONES.cell;
-const seg = (x: number, z: number, a: P, b: P) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1))); return Math.hypot(x - a[0] - u * t, z - a[1] - v * t); };
+/** 선분까지 거리의 제곱 */
+const seg = (x: number, z: number, a: P, b: P) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1))); const p = x - a[0] - u * t, q = z - a[1] - v * t; return p * p + q * q; };
 interface Shape { box: [number, number, number, number]; d: (x: number, z: number) => number }
 const bounds = (p: P[], m: number): Shape['box'] => [Math.min(...p.map((q) => q[0])) - m, Math.max(...p.map((q) => q[0])) + m, Math.min(...p.map((q) => q[1])) - m, Math.max(...p.map((q) => q[1])) + m];
 /** 안쪽이 양수인 거리 */
-const loop = (c: P[]): Shape => { const p = curve(c, true); return { box: bounds(p, 2), d: (x, z) => { let m = 1e9, inn = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { m = Math.min(m, seg(x, z, p[j], p[i])); if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inn = !inn; } return inn ? m : -m; } }; };
-const line = (c: P[], w: number): Shape => { const p = curve(c, false); return { box: bounds(p, w / 2 + 2), d: (x, z) => { let m = 1e9; for (let i = 1; i < p.length; i++) m = Math.min(m, seg(x, z, p[i - 1], p[i])); return w / 2 - m; } }; };
+const loop = (c: P[]): Shape => { const p = curve(c, true); return { box: bounds(p, 2), d: (x, z) => { let m = 1e18, inn = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { m = Math.min(m, seg(x, z, p[j], p[i])); if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inn = !inn; } m = Math.sqrt(m); return inn ? m : -m; } }; };
+const line = (c: P[], w: number): Shape => { const p = curve(c, false); return { box: bounds(p, w / 2 + 2), d: (x, z) => { let m = 1e18; for (let i = 1; i < p.length; i++) m = Math.min(m, seg(x, z, p[i - 1], p[i])); return w / 2 - Math.sqrt(m); } }; };
 const rect = ([cx, cz, w, d, r = 0]: readonly number[]): Shape => ({ box: [cx - w / 2 - 2, cx + w / 2 + 2, cz - d / 2 - 2, cz + d / 2 + 2], d: (x, z) => { const a = Math.abs(x - cx) - w / 2 + r, b = Math.abs(z - cz) - d / 2 + r; return r - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0); } });
 const disc = (cx: number, cz: number, r: number): Shape => ({ box: [cx - r - 2, cx + r + 2, cz - r - 2, cz + r + 2], d: (x, z) => r - Math.hypot(x - cx, z - cz) });
 const best = (s: Shape[], x: number, z: number) => { let m = -2; for (const q of s) if (x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3]) m = Math.max(m, q.d(x, z)); return m; };

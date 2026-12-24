@@ -6,6 +6,7 @@ import { COURT, RUBBER, zoneMap } from '../world/zones';
 import { tileFbm } from '../core/rng';
 import { COMMON, SITE_VERT } from './glsl';
 import { MIRROR_GLSL, type Mirror } from './mirror';
+import { split } from './planes';
 import { bikeMark } from './signArt';
 import { tex } from './textures';
 import { U } from './uniforms';
@@ -39,10 +40,10 @@ function poolTexture(): THREE.DataTexture {
 }
 /** 바닥 구역까지의 거리 지도 */
 export function zoneTexture(): THREE.DataTexture { const { data, w, h } = zoneMap(), t = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
-/** 구운 바닥 빛 8채널 → RGBA 두 장 */
+/** 갈래별로 모은 바닥 빛 → RGBA 두 장 */
 export function lightMaps(raw: Uint8Array, i: number): [THREE.DataTexture, THREE.DataTexture] {
   const [w, h] = mapSize(GROUND_MAPS[i]);
-  return [0, 4].map((o) => { const d = new Uint8Array(w * h * 4); for (let k = 0; k < w * h; k++) for (let c = 0; c < 4; c++) d[k * 4 + c] = raw[k * 8 + o + c]; const t = new THREE.DataTexture(d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }) as [THREE.DataTexture, THREE.DataTexture];
+  return split(raw).map((d) => { const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }) as [THREE.DataTexture, THREE.DataTexture];
 }
 const v4 = (m: (typeof GROUND_MAPS)[number]) => `vec4(${[m.x0, m.z0, m.x1 - m.x0, m.z1 - m.z0].map((v) => v.toFixed(3)).join(',')})`;
 

@@ -3,9 +3,8 @@
  * 색은 저장하지 않는다. 화면에서 갈래별 현재 색을 곱하므로 시간이 바뀌어도 다시 구울 필요가 없다.
  *   npm run bake            (환경변수 RAYS=광선 수, ONLY=vspan,site,ground 처럼 적으면 그 덩어리만, shop/body처럼 적으면 그 재질만 다시 굽는다)
  */
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { cpus } from 'node:os';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -14,11 +13,12 @@ import type { Light, MatKey } from '../../src/world/geo';
 import { setClerk } from '../../src/world/clerk';
 import { GROUND_MAPS, UNLIT, mapSize, signature, staticChunks } from '../../src/world/static';
 import { SHORE, WATER_Y } from '../../src/world/layout';
+import { readClerk, readLight, writeLight } from './files';
 
 const ALBEDO: Partial<Record<MatKey, number>> = { steel: 0.2, conc: 0.32, floor: 0.12, tile: 0.4, paint: 0.4, panel: 0.35, metal: 0.25, inox: 0.35, wood: 0.18, rock: 0.14, bark: 0.1, leaf: 0.12, cloth: 0.2, body: 0.3, sign: 0.4, turf: 0.08 };
 const RAYS = +(process.env.RAYS ?? 96), BOUNCES = 2;
 const ONLY = process.env.ONLY?.split(',') ?? null;
-{ const b = readFileSync('public/bake/clerk.bin'); setClerk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); }
+setClerk(readClerk());
 const chunks = staticChunks();
 /** 가까이서 보는 매장 덩어리. 파묻힌 정점을 메우고 잡음을 고른다 */
 const CLOSE = new Set(['store', 'goods', 'shop']);
@@ -31,8 +31,7 @@ if (isMainThread) {
   const outV = new Map<string, Uint8Array>(), hid = new Map<string, Uint8Array>(), outG = GROUND_MAPS.map((m) => { const [w, h] = mapSize(m); return new Uint8Array(w * h * 8); });
   let n = 0;
   // 일부만 다시 구울 때는 지난 결과를 이어 쓴다. 크기가 달라진 덩어리는 어쩔 수 없이 다시 굽는다.
-  const old = new Map<string, Uint8Array>();
-  if (ONLY && existsSync('public/bake/light.json')) { const h = JSON.parse(readFileSync('public/bake/light.json', 'utf8')) as { parts: { key: string; bytes: number }[] }, b = readFileSync('public/bake/light.bin'); let o = 0; for (const p of h.parts) { old.set(p.key, b.subarray(o, o + p.bytes)); o += p.bytes; } }
+  const old = ONLY ? readLight() : new Map<string, Uint8Array>();
   const reuse = (key: string, name: string, to: Uint8Array) => { const q = old.get(key); if (!ONLY || ONLY.includes(name) || ONLY.includes(key) || q?.length !== to.length) return false; to.set(q); return true; };
   const fresh: boolean[] = [];
   chunks.forEach((c, i) => { for (const [k, p] of c.geo.parts) { if (UNLIT.has(k)) continue; const cnt = p.pos.length / 3; const buf = new Uint8Array(cnt * 8); outV.set(`${c.name}/${k}`, buf); if (reuse(`${c.name}/${k}`, c.name, buf)) continue; n += cnt; if (CLOSE.has(c.name)) hid.set(`${c.name}/${k}`, new Uint8Array(cnt)); for (let a = 0; a < cnt; a += 1500) jobs.push({ kind: 'v', chunk: i, mat: k, from: a, to: Math.min(cnt, a + 1500) }); } });
@@ -51,13 +50,9 @@ if (isMainThread) {
   for (const c of chunks) for (const [k, p] of c.geo.parts) { const b = hid.get(`${c.name}/${k}`); if (b) settle(outV.get(`${c.name}/${k}`)!, b, p.pos, p.nor, p.idx, `${c.name}/${k}`); }
   // 바닥 빛지도의 잡음을 약하게 고른다
   outG.forEach((g, i) => { if (!fresh[i]) return; const [w, h] = mapSize(GROUND_MAPS[i]); blur(g, w, h); });
-  mkdirSync('public/bake', { recursive: true });
-  const head: { key: string; bytes: number }[] = [], blobs: Uint8Array[] = [];
-  for (const [k, v] of outV) { head.push({ key: k, bytes: v.length }); blobs.push(v); }
-  outG.forEach((g, i) => { head.push({ key: `ground${i}`, bytes: g.length }); blobs.push(g); });
-  writeFileSync('public/bake/light.bin', Buffer.concat(blobs));
-  writeFileSync('public/bake/light.json', JSON.stringify({ signature: signature(chunks), rays: RAYS, parts: head }));
-  console.log(`끝 ${((Date.now() - t0) / 1000).toFixed(0)}s, ${(blobs.reduce((a, b) => a + b.length, 0) / 1e6).toFixed(1)}MB`);
+  outG.forEach((g, i) => outV.set(`ground${i}`, g));
+  const size = writeLight(outV, signature(chunks), RAYS);
+  console.log(`끝 ${((Date.now() - t0) / 1000).toFixed(0)}s, ${(size / 1e6).toFixed(1)}MB`);
 } else worker();
 
 /** 다른 물건 속이나 바로 뒤에 파묻힌 정점은 까맣게 구워져 옆으로 번진다. 드러난 이웃의 빛으로 채우고, 촘촘한 면은 잡음을 고른다 */

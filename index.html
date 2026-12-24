@@ -58,6 +58,16 @@ body{background:linear-gradient(to top,#f6cdbf,#edc9d3 16%,#d8ccf5 38%,#9aa8f3 7
 <div id="bar"><button id="play">멈춤</button><input id="time" type="range" aria-label="해가 진 뒤 지난 시간(분)" /><span id="label"></span>
   <div id="sound" role="group" aria-label="소리"><button data-s="music">음악</button><button data-s="steps">발소리</button></div>
   <div id="quality" role="group" aria-label="화질"><button data-q="high">높음</button><button data-q="medium">보통</button><button data-q="low">낮음</button></div></div>
+<script>
+// 스크립트 자체를 받지 못하면 boot.ts가 안내할 수 없다
+addEventListener('error', (e) => {
+  if (!(e.target instanceof HTMLScriptElement)) return;
+  const go = document.getElementById('go');
+  document.getElementById('start').dataset.state = 'error';
+  document.getElementById('note').textContent = '파일을 다 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+  go.disabled = false; go.textContent = '다시 시도'; go.onclick = () => location.reload();
+}, true);
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -131,8 +131,6 @@ const DEFS: Partial<Record<MatKey, Def>> = {
   sign: { rough: 0.4, grime: 0.06, sign: true },
   goods: { rough: 0.3, sign: true },
 };
-const cache = new Map<string, THREE.Texture>();
-const load = (f: string, srgb: boolean) => { let t = cache.get(f); if (!t) cache.set(f, (t = tex(f, srgb))); return t; };
 
 let signTex: THREE.Texture | null = null, goodsTex: THREE.Texture | null = null;
 /** 간판 그림은 글꼴을 읽은 뒤에 만들어지므로 재질보다 먼저 넣어 준다 */
@@ -144,7 +142,7 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
     uRoughMap: { value: new THREE.Vector2(...(d.roughMap ?? [0, 0])) }, uAvg: { value: new THREE.Vector3(...new THREE.Color(d.avg ?? 0xffffff).toArray()) }, tD: { value: null }, tN: { value: null }, tR: { value: null },
   };
   const defines: Record<string, number> = {};
-  if (d.map) { defines.MAPPED = 1; u.tD.value = load(d.map + '_d', true); u.tN.value = load(d.map + '_n', false); u.tR.value = load(d.map + '_r', false); }
+  if (d.map) { defines.MAPPED = 1; u.tD.value = tex(d.map + '_d', true); u.tN.value = tex(d.map + '_n'); u.tR.value = tex(d.map + '_r'); }
   if (d.formwork) defines.FORMWORK = 1;
   if (d.turn) defines.TURN = 1;
   if (d.tiles) defines.TILES = 1;

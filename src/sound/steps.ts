@@ -2,7 +2,9 @@
  * 발소리. 실제 발걸음 녹음(ASSETS.md)을 다듬은 짧은 소리 여섯 개를 번갈아 튼다.
  * 마인크래프트처럼 한 걸음에 한 번, 짧고 고르게, 울림 없이 난다.
  */
-export const STEP_FILES = Array.from({ length: 6 }, (_, i) => `${import.meta.env.BASE_URL}sound/step${i + 1}.wav`);
+import { urlOf } from '../core/assets';
+
+export const STEP_FILES = Array.from({ length: 6 }, (_, i) => urlOf(`sound/step${i + 1}`));
 
 export class Steps {
   private bank: AudioBuffer[] = []; private last = 0; readonly ready: Promise<void>;
