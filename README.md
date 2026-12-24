@@ -2,9 +2,42 @@
 
 11월 중순, 비가 막 그친 저녁의 뚝섬한강공원을 걸어 다니는 실시간 장면이다. 청담대교 위로 불 켜진 7호선 전동차가 양쪽으로 지나가고, 해가 진 뒤 3분부터 50분까지가 약 4분에 걸쳐 흐른다. 편의점은 자동문으로 걸어 들어가 창가에서 강을 볼 수 있다.
 
+**바로 걸어 보기: https://hangang-dusk.pages.dev**
+
 ![대표 구도, 일몰 15분 뒤](captures/closeup/after/view1_time15.jpg)
 
-## 실행
+## 바로 보기
+
+설치 없이 위 주소를 열고 `걷기 시작`을 누르면 된다.
+
+- 키보드와 마우스가 있는 컴퓨터가 필요하다. 터치로 걷는 조작은 없어서 휴대폰에서는 돌아다닐 수 없다.
+- 처음 열 때 25MB쯤을 내려받고, 빛과 바닥을 준비하느라 화면이 뜨기까지 시간이 걸린다.
+- 버벅이면 Esc로 마우스를 풀고 아래 막대에서 화질을 낮춘다.
+
+보고 싶은 자리로 바로 가는 링크다. 시각을 지정해 두어서 저녁은 그 순간에 멈춰 있고, 걸어 다닐 수는 있다.
+
+| 자리 | 해가 진 뒤 15분 | 50분 |
+|---|---|---|
+| 대표 구도: 청담대교와 전동차, 편의점 | [열기](https://hangang-dusk.pages.dev/?view=1&time=15) | [열기](https://hangang-dusk.pages.dev/?view=1&time=50) |
+| 물웅덩이에 비친 다리 | [열기](https://hangang-dusk.pages.dev/?view=2&time=15) | [열기](https://hangang-dusk.pages.dev/?view=2&time=50) |
+| 난간에서 본 강 | [열기](https://hangang-dusk.pages.dev/?view=6&time=15) | [열기](https://hangang-dusk.pages.dev/?view=6&time=50) |
+| 먹거리 자리 | [열기](https://hangang-dusk.pages.dev/?view=7&time=15) | [열기](https://hangang-dusk.pages.dev/?view=7&time=50) |
+| 다리 아래 쉼터 | [열기](https://hangang-dusk.pages.dev/?view=8&time=15) | [열기](https://hangang-dusk.pages.dev/?view=8&time=50) |
+| 편의점 창가에서 본 강 | [열기](https://hangang-dusk.pages.dev/?view=12&time=15) | [열기](https://hangang-dusk.pages.dev/?view=12&time=50) |
+| 편의점 통로 | [열기](https://hangang-dusk.pages.dev/?view=13&time=15) | [열기](https://hangang-dusk.pages.dev/?view=13&time=50) |
+
+## 볼거리
+
+- **흐르는 저녁.** 분홍빛 하늘이 남색으로 가라앉고, 가로등과 건물 불빛이 차례로 켜진다.
+- **비에 젖은 바닥.** 물웅덩이와 강물에 다리의 조명과 전동차의 불빛이 비친다.
+- **들어갈 수 있는 편의점.** 값표가 붙은 상품과 계산대, 영수증을 보는 점원을 가까이서 볼 수 있다.
+- **소리.** 잔잔한 배경 음악과 젖은 바닥을 밟는 발소리가 난다.
+
+| 편의점 앞, 50분 | 매장 안에서 본 강, 50분 |
+|---|---|
+| ![편의점 앞](captures/inside/front_time50.jpg) | ![매장 안에서 본 강](captures/inside/river_time50.jpg) |
+
+## 내 컴퓨터에서 실행
 
 Node.js 20.19 이상(또는 22.12 이상)과 WebGL2를 지원하는 브라우저가 필요하다.
 
@@ -87,5 +120,11 @@ npm run dev
 매장 소리를 붙일 자리는 `src/world/door.ts`의 `StoreDoor`에 있다. `inside`(매장 안인지), `open`(0~1)을 읽거나 `onOpen`, `onClose`, `onInside`에 함수를 건다. 지금은 아무 소리도 내지 않는다.
 
 캡처와 조작 확인에는 Playwright가 따로 필요하다.
+
+### 배포
+
+`main`에 올리면 Cloudflare Pages(프로젝트 `hangang-dusk`)가 `npm run build`를 돌려 https://hangang-dusk.pages.dev 에 `dist/`를 올린다. 다른 브랜치는 올리지 않는다. 구운 빛과 점원은 `public/bake/`의 파일을 그대로 쓰므로, 형태를 바꿨다면 다시 구운 파일까지 커밋해야 한다.
+
+Three.js(WebGL2), TypeScript, Vite로 만들었다. 서버에서 도는 코드는 없다.
 
 외부 자산은 [ASSETS.md](ASSETS.md), 자료 조사는 [docs/research.md](docs/research.md), 고친 과정은 [docs/improvements.md](docs/improvements.md)에 있다.
