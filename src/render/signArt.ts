@@ -1,13 +1,15 @@
 /** 간판, 안내문, 상품 포장. 모두 코드로 그리며 상호와 상품은 지어낸 것이다. */
 import * as THREE from 'three';
 import { rng } from '../core/rng';
+import { GOODS } from '../world/goodsMap';
 import { ATLAS, ATLAS_H, DIRS, SIGNS } from '../world/signs';
+import { goodsCanvas, goodsTexture } from './goodsArt';
 
 const B = import.meta.env.BASE_URL, KR = "'SignKR','SignLatin',sans-serif", FAT = "'SignFat','SignFatLatin','SignKR',sans-serif";
 async function fonts() {
   await Promise.all(([['SignKR', 'noto-kr-700'], ['SignLatin', 'noto-latin-700'], ['SignFat', 'blackhan-kr'], ['SignFatLatin', 'blackhan-latin']] as const).map(async ([n, f]) => { const x = new FontFace(n, `url(${B}font/${f}.woff2)`, { weight: '100 900' }); await x.load(); document.fonts.add(x); }));
 }
-export async function signTexture(): Promise<THREE.CanvasTexture> {
+export async function signTexture(): Promise<{ signs: THREE.CanvasTexture; goods: THREE.CanvasTexture }> {
   await fonts();
   const cv = document.createElement('canvas'); cv.width = ATLAS; cv.height = ATLAS_H; const c = cv.getContext('2d')!, r = rng(321);
   c.fillStyle = '#888'; c.fillRect(0, 0, ATLAS, ATLAS_H); c.textBaseline = 'middle';
@@ -36,26 +38,8 @@ export async function signTexture(): Promise<THREE.CanvasTexture> {
   on('ramenGuide', '#f6f3ea', (w, h) => { c.fillStyle = '#b8331f'; c.fillRect(0, 0, w, 40); t('라면 끓이는 순서', w / 2, 21, 27, '#fff', KR, 'center'); ['1 용기에 면과 수프 넣기', '2 조리기에 올리고 시작', '3 약 4분 뒤 조심히 꺼내기'].forEach((q, i) => t(q, 14, 66 + i * 38, 25, '#2a2522')); });
   on('hot', '#f0c22e', (w, h) => { c.fillStyle = '#1a1a1a'; c.beginPath(); c.moveTo(w / 2, 12); c.lineTo(w - 14, 82); c.lineTo(14, 82); c.fill(); t('!', w / 2, 58, 46, '#f0c22e', KR, 'center'); t('뜨거움', w / 2, h - 16, 24, '#1a1a1a', KR, 'center'); });
   on('door', '#0f6f78', (w, h) => { t('자동문', w / 2, 40, 44, '#fff', KR, 'center'); t('24시간 영업', w / 2, 88, 32, '#d9f2ee', KR, 'center'); });
-  // 지어낸 상품들
-  const HUE = [8, 28, 46, 96, 150, 190, 212, 262, 330, 2, 36, 172], NAME = ['바삭칩', '강바람', '노을콘', '초록콩', '별사탕', '파도링', '달빛칩', '보라감', '딸기맛', '매운맛', '치즈볼', '김부각'];
-  for (let i = 0; i < 12; i++) {
-    const H = HUE[i];
-    // 과자 봉지: 짜임을 넷으로 나누고, 위아래 접착면과 구김을 넣는다
-    const S = 34 + (i * 7) % 20, bg = [`hsl(${H} ${S}% 36%)`, '#e6dfd0', `hsl(${H} ${S}% 24%)`, `hsl(${H} ${S - 8}% 52%)`][i % 4];
-    on(`pack${i}`, bg, (w, h) => {
-      const dark = i % 4 !== 1, ink = dark ? '#f4ecd8' : `hsl(${H} 50% 28%)`;
-      if (i % 4 === 0) { c.fillStyle = '#e9dfc8'; c.beginPath(); c.moveTo(0, h * 0.62); c.quadraticCurveTo(w / 2, h * 0.5, w, h * 0.66); c.lineTo(w, h); c.lineTo(0, h); c.fill(); }
-      if (i % 4 === 1) { c.fillStyle = `hsl(${H} 48% 42%)`; c.fillRect(0, 0, w, 24); c.fillRect(0, h * 0.42, w, h * 0.13); }
-      if (i % 4 === 3) { c.fillStyle = `hsl(${H} 40% 30%)`; c.fillRect(0, 0, w * 0.24, h); }
-      t(NAME[i], i % 4 === 3 ? w * 0.6 : w / 2, i % 4 === 1 ? 42 : 40, 25, ink, FAT, 'center', w * 0.7); c.fillStyle = ink; c.globalAlpha = 0.6; for (let k = 0; k < 2; k++) c.fillRect(w * 0.3, 60 + k * 7, w * (0.45 - k * 0.12), 2.5); c.globalAlpha = 1;
-      for (let k = 0; k < 16; k++) { const x = w * (0.25 + r() * 0.5), y = h * (0.7 + r() * 0.18), a = r() * 3; c.fillStyle = `hsl(${28 + r() * 16} ${45 + r() * 20}% ${38 + r() * 28}%)`; c.beginPath(); c.ellipse(x, y, 9, 5.5, a, 0, 7); c.fill(); c.strokeStyle = '#3a200c55'; c.lineWidth = 1; c.stroke(); }
-      const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#0006'); g.addColorStop(0.22, '#fff3'); g.addColorStop(0.5, '#0001'); g.addColorStop(0.72, '#fff2'); g.addColorStop(1, '#0006'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#ffffff40'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8); c.strokeStyle = '#0003'; c.lineWidth = 1.5; for (let k = 0; k < 7; k++) { const x = r() * w; c.beginPath(); c.moveTo(x, k % 2 ? 8 : h - 8); c.lineTo(x + (r() - 0.5) * 26, k % 2 ? 34 : h - 34); c.stroke(); }
-    });
-    on(`cup${i}`, i % 3 === 2 ? `hsl(${H} 46% 34%)` : '#e9e2d2', (w, h) => { const d = i % 3 === 2; for (let k = 0; k < 2; k++) { const x = k * 170; c.fillStyle = `hsl(${H} 52% ${d ? 24 : 40}%)`; c.fillRect(x, 0, 170, 20); c.fillRect(x, h - 14, 170, 14); c.beginPath(); c.arc(x + 128, 52, 24, 0, 7); c.fill(); t(['얼큰탕면', '맑은국수', '해물라면', '김치라면', '우동한컵', '짜장라면'][i % 6], x + 6, 52, 27, d ? '#ffe9b0' : '#33211a', FAT, 'left', 98); } });
-    on(`can${i}`, `hsl(${H} ${40 + (i % 3) * 14}% ${38 + (i % 4) * 9}%)`, (w, h) => { c.fillStyle = '#ffffffcc'; c.fillRect(0, h * 0.3, w, h * 0.34); t(['탄산수', '유자차', '보리차', '커피', '우유', '포도'][i % 6], w * 0.25, h * 0.48, 28, `hsl(${H} 60% 26%)`, KR, 'center'); t(['탄산수', '유자차', '보리차', '커피', '우유', '포도'][i % 6], w * 0.75, h * 0.48, 28, `hsl(${H} 60% 26%)`, KR, 'center'); });
-    on(`box${i}`, i % 3 === 1 ? '#ddd3bf' : `hsl(${H + 14} ${30 + (i % 5) * 6}% ${30 + (i % 4) * 9}%)`, (w, h) => { c.fillStyle = `hsl(${H + 14} 50% 26%)`; c.fillRect(0, h - 26, w, 26); t(['초코과자', '쌀과자', '견과', '비스킷'][i % 4], w / 2, 36, 28, i % 3 === 1 ? '#5a3018' : '#fff8e6', FAT, 'center'); for (let k = 0; k < 5; k++) { c.fillStyle = `hsl(${26 + r() * 14} 50% ${30 + r() * 30}%)`; c.beginPath(); c.arc(w * (0.25 + k * 0.125), h - 34 - r() * 8, 9, 0, 7); c.fill(); } c.fillStyle = '#ffffff30'; c.fillRect(0, 0, w * 0.08, h); });
-  }
+  // 상품 포장은 크게 그린 그림(goodsArt.ts)을 줄여 쓴다. 가까이 갔을 때와 멀리서 본 색과 무늬가 같다
+  const goods = goodsCanvas(); c.imageSmoothingQuality = 'high'; for (const k of ['pack', 'cup', 'can', 'box']) for (let i = 0; i < 12; i++) { const a = GOODS[k + i], b = SIGNS[k + i]; c.drawImage(goods, a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]); }
   // 먹거리 자리
   const fishMark = (x: number, y: number, k: number, col: string) => { c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 46, 27, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(38, 0); c.lineTo(74, -26); c.quadraticCurveTo(64, 0, 74, 26); c.fill(); c.strokeStyle = '#7a4312'; c.lineWidth = 3; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(-6 + i * 15, -10 + j * 10, 7, -1.4, 1.4); c.stroke(); } c.fillStyle = '#3a1e08'; c.beginPath(); c.arc(-28, -6, 4.5, 0, 7); c.fill(); c.restore(); };
   on('truck', '#8a2a18', (w, h) => { c.fillStyle = '#f2dfb0'; c.fillRect(10, 10, w - 20, 5); c.fillRect(10, h - 15, w - 20, 5); fishMark(118, h / 2, 1.05, '#e8a94e'); t('강바람 붕어빵', w / 2 + 40, h / 2 + 4, 118, '#ffe7b4', FAT, 'center'); fishMark(w - 60, h / 2, 0.62, '#e8a94e'); });
@@ -84,7 +68,7 @@ export async function signTexture(): Promise<THREE.CanvasTexture> {
   DIRS.forEach((d, i) => { for (const L of [true, false]) on(`dir${L ? 'L' : 'R'}${i}`, '#26443d', (w, h) => { c.fillStyle = '#e8c15a'; c.beginPath(); const x = L ? 10 : w - 10, s = L ? 1 : -1; c.moveTo(x, h / 2); c.lineTo(x + s * 18, h / 2 - 11); c.lineTo(x + s * 18, h / 2 + 11); c.fill(); t(d, L ? 38 : w - 38, h / 2 + 2, 24, '#f4f2e6', KR, L ? 'left' : 'right'); }); });
   // 낡은 티: 옅은 얼룩
   for (let i = 0; i < 1400; i++) { c.fillStyle = `rgba(40,35,30,${r() * 0.05})`; c.beginPath(); c.arc(r() * ATLAS, (i % 3 ? 0 : 2048) + r() * 960, 2 + r() * 16, 0, 7); c.fill(); }
-  const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; return x;
+  const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; return { signs: x, goods: goodsTexture(goods) };
 }
 /** 자전거도로 바닥 그림 (흰 자전거) */
 export function bikeMark(): THREE.CanvasTexture {

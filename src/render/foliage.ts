@@ -1,4 +1,5 @@
 /** 인스턴스로 그리는 식물: 관목, 억새 무리, 카메라 둘레의 잔디 잎. 빛은 구운 바닥 지도에서 가져온다. */
+import { portal } from './portal';
 import * as THREE from 'three';
 import { rng } from '../core/rng';
 import { GROUND_MAPS } from '../world/static';
@@ -55,6 +56,7 @@ function grassMesh(maps: THREE.DataTexture[], zone: THREE.Texture): THREE.Mesh {
         float dry=smoothstep(.36,.66,n2.b*.55+n1.a*.45); vP=p; vE=floorLight(q,vS); vK=mix(mix(vec3(.030,.062,.014),vec3(.066,.090,.022),color3.g),mix(vec3(.105,.085,.032),vec3(.150,.122,.055),color3.g),dry*.75+step(.86,color3.g)*.25)*color3.r; vK+=vec3(.02)*step(.8,color3.r)*h; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.); }`,
     fragmentShader: FRAG })); m.frustumCulled = false; m.name = 'grass'; return m;
 }
+const BOX = new THREE.Box3();
 export class Foliage {
   readonly group = new THREE.Group(); readonly grass: THREE.Mesh; private plants: THREE.Mesh[] = [];
   constructor(maps: THREE.DataTexture[], zone: THREE.Texture) {
@@ -63,6 +65,6 @@ export class Foliage {
     this.grass = grassMesh(maps, zone); this.group.add(...this.plants, this.grass);
   }
   /** 가까이에 잔디가 없으면 잔디 잎을 그리지 않고, 거울에서는 먼 관목을 뺀다 */
-  look(eye: Eye, main: boolean) { const p = eye.pos; for (const m of this.plants) m.visible = main || m.geometry.boundingSphere!.center.distanceTo(p) < 45; if (!main) this.grass.visible = false; }
+look(eye: Eye, main: boolean) { const p = eye.pos; for (const m of this.plants) { const q = m.geometry.boundingSphere!; m.visible = (main || q.center.distanceTo(p) < 45) && eye.sees(q.getBoundingBox(BOX)); } if (!main) this.grass.visible = false; else if (portal.inside) this.grass.visible &&= portal.shows(eye.frustum); }
   place(x: number, z: number, yaw: number) { const cx = x - Math.sin(yaw) * SPAN * 0.36, cz = z - Math.cos(yaw) * SPAN * 0.36; ((this.grass.material as THREE.ShaderMaterial).uniforms.uMid.value as THREE.Vector2).set(cx, cz); let on = false; for (let i = -2; i <= 2 && !on; i++) for (let j = -2; j <= 2; j++) if (zoneAt(cx + i * 3, cz + j * 3)[0] > -1.4) { on = true; break; } this.grass.visible = on; }
 }

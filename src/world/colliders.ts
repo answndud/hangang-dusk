@@ -1,5 +1,5 @@
 /** 부딪히는 것들의 바닥 모양. 현장 좌표. */
-import { BRIDGE, SHORE, STORE } from './layout';
+import { BRIDGE, SHOP, SHORE, STORE, toStore } from './layout';
 import { MATS, RULE, SWING, TENTS } from './east';
 import { DELIVERY, KIOSK, POLES, ROUNDS, TRUCK, VEND } from './food';
 import { MORE_TREES, TREES } from './plants';
@@ -13,9 +13,28 @@ import { COURT, GATE, MOON, curve } from './zones';
 interface Box { x: number; z: number; hw: number; hd: number; c: number; s: number }
 const boxes: Box[] = [], circles: [number, number, number][] = [];
 const box = (x: number, z: number, w: number, d: number, ry = 0) => boxes.push({ x, z, hw: w / 2, hd: d / 2, c: Math.cos(ry), s: Math.sin(ry) });
-const inStore = (x: number, z: number, w: number, d: number) => { const c = Math.cos(STORE.rot), s = Math.sin(STORE.rot); box(STORE.x + x * c + z * s, STORE.z - x * s + z * c, w, d, STORE.rot); };
+const inStore = (x: number, z: number, w: number, d: number) => { const c = Math.cos(STORE.rot), s = Math.sin(STORE.rot); box(STORE.x + x * c + z * s, STORE.z - x * s + z * c, w, d, STORE.rot); return boxes[boxes.length - 1]; };
+/** 편의점 로컬에서 x0~x1, z0~z1을 채우는 상자 */
+const span = (x0: number, x1: number, z0: number, z1: number) => inStore((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0);
 const W = STORE.w / 2, D = STORE.d / 2;
-inStore(0, 0.1, STORE.w + 0.5, STORE.d + 0.9); inStore(W + 0.62, -0.4, 1.3, STORE.d); inStore(-W - 0.42, 0.05, 0.6, 2.4); inStore(-3.05, D + 0.62, 2, 0.75); inStore(3.35, D + 0.5, 1.4, 0.75); inStore(3.33, D + 1.95, 2.1, 0.55); inStore(1.55, D + 1.75, 0.7, 0.65); inStore(-1.32, D + 0.52, 0.65, 0.45); inStore(4.75, 1.9, 0.4, 0.5);
+// 편의점: 벽 넷, 정면 유리와 기둥, 안의 가구
+span(-W - 0.25, SHOP.x0 + 0.02, -D - 0.35, D + 0.3); span(SHOP.x1 - 0.02, W + 0.25, -D - 0.35, D + 0.3); span(-W, W, -D - 0.35, SHOP.z0 + 0.02); span(-W, SHOP.door.x0 + 0.02, SHOP.z1 - 0.06, D + 0.3); span(SHOP.door.x1 - 0.02, W, SHOP.z1 - 0.06, D + 0.3);
+{ const S = SHOP, C = S.counter; span(S.fridge.x0 - 0.1, S.fridge.x1 + 0.02, S.z0, S.fridge.z); span(S.ramen.x0, S.ramen.x1 + 0.02, S.z0, S.ramen.z); for (const z of S.rows.z) span(S.rows.x0 - 0.015, S.rows.x1 + 0.015 + (z > 0 ? 0.1 : 0), z - S.rows.d / 2, z + S.rows.d / 2);
+  span(C.x0, S.x1, C.z0, D); span(S.micro.x, S.x1, S.micro.z0, C.z0); span(S.ramen.x1, S.x1, S.z0, S.micro.z0); // 계산대부터 오른쪽 벽까지는 점원 자리라 통째로 막는다
+  span(S.x0, S.low.x, S.fridge.z, S.low.z1); span(S.x0, S.riverBar.x, S.riverBar.z0, D); span(S.x0, S.bar.x1, S.bar.z0, D); for (const [x, z] of S.stools) span(x - 0.13, x + 0.13, z - 0.13, z + 0.13); }
+/** 자동문 두 짝. 밀려난 거리에 따라 자리가 바뀐다 */
+const leaves = [-1, 1].map(() => inStore(0, SHOP.door.leafZ, 1, 0.05));
+/** open: 한 짝이 옆으로 밀려난 거리(m) */
+export function setDoor(open: number) {
+  const { x0, x1, leafZ } = SHOP.door, mid = (x0 + x1) / 2, w = (x1 - x0) / 2; leaves.forEach((b, i) => { const s = i ? 1 : -1, x = mid + s * (w / 2 + open), c = Math.cos(STORE.rot), k = Math.sin(STORE.rot); b.x = STORE.x + x * c + leafZ * k; b.z = STORE.z - x * k + leafZ * c; b.hw = w / 2; });
+}
+setDoor(0);
+/** 딛고 선 바닥의 높이: 매장과 바닥 턱, 문 앞 경사판, 그 밖은 땅 */
+export function floorAt(x: number, z: number) {
+  const [a, b] = toStore(x, z), { z0, z1 } = SHOP.ramp; if (Math.abs(a) < W + 0.25 && b > -D - 0.35 && b < z0) return b < D ? SHOP.floor : 0.17;
+  return a > SHOP.door.x0 - 0.1 && a < SHOP.door.x1 + 0.1 && b >= z0 && b < z1 ? 0.17 * (1 - (b - z0) / (z1 - z0)) : 0;
+}
+inStore(W + 0.62, -0.4, 1.3, STORE.d); inStore(-W - 0.42, 0.05, 0.6, 2.4); inStore(-3.05, D + 0.62, 2, 0.75); inStore(3.35, D + 0.5, 1.4, 0.75); inStore(3.33, D + 1.95, 2.1, 0.55); inStore(1.55, D + 1.75, 0.7, 0.65); inStore(-1.32, D + 0.52, 0.65, 0.45); inStore(4.75, 1.9, 0.4, 0.5);
 TABLES.forEach(([x, z, r]) => box(x, z, 1.85, 1.75, r)); BENCHES.forEach(([x, z, r]) => box(x, z - 0.05, 1.85, 0.6, r)); box(PARK_SIGN[0], PARK_SIGN[1], 2, 0.3, PARK_SIGN[2]); box(RACK.x, RACK.z + 0.35, RACK.n * 0.62 + 1.6, 2.1, RACK.ry); TREES.forEach(([x, z]) => box(x, z, 1.75, 1.75));
 LAMPS.forEach(([x, z]) => circles.push([x, z, 0.15])); circles.push([CCTV[0], CCTV[1], 0.1]); box(-30.5, 18.4, 0.95, 0.35); box(-70, 18.4, 0.95, 0.35);
 for (const s of [-1, 1]) circles.push([BRIDGE.x + s * 8.3, -20, 1.92]);

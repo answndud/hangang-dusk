@@ -54,7 +54,7 @@ export class Traffic {
   }
   /** 눈에서 가장 가까운 편성까지의 거리로 전동차의 세부를 고르고, 화면에 없으면 그리지 않는다 */
   look(eye: Eye) {
-    let near = 1e9; for (const [a, b] of this.spans) { if (b > -60) LINE.min.set(B.x - 4, B.railY, a), LINE.max.set(B.x + 4, B.railY + 5, b); else LINE.min.set(B.x - 5, B.railY, a), LINE.max.set(B.x + 200, B.railY + 5, b + 45); if (eye.frustum.intersectsBox(LINE)) near = Math.min(near, LINE.distanceToPoint(eye.pos)); }
+    let near = 1e9; for (const [a, b] of this.spans) { if (b > -60) LINE.min.set(B.x - 4, B.railY, a), LINE.max.set(B.x + 4, B.railY + 5, b); else LINE.min.set(B.x - 5, B.railY, a), LINE.max.set(B.x + 200, B.railY + 5, b + 45); if (eye.sees(LINE)) near = Math.min(near, LINE.distanceToPoint(eye.pos)); }
     for (const ms of this.cars.values()) for (const m of ms) m.visible = near < 1e9 && m.count > 0; const min = eye.minSize(near); for (const s of this.sorted) s.look(min);
   }
 }

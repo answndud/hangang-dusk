@@ -1,6 +1,7 @@
 /** 구운 빛을 쓰는 고체 재질 하나로 콘크리트, 강철, 나무 등을 모두 그린다. */
 import * as THREE from 'three';
 import { COMMON, SITE_VERT } from './glsl';
+import { ROOM, ROOM_GLSL } from './room';
 import { U } from './uniforms';
 import { tex } from './textures';
 import type { MatKey } from '../world/geo';
@@ -19,7 +20,7 @@ void main(){
   vec4 w = m*vec4(position0,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(m)*normal; vC=aCol; vUv2=uv; vB0=bk0; vB1=bk1;
   gl_Position = projectionMatrix*viewMatrix*w;
 }`;
-const FRAG = /* glsl */ `${COMMON}
+const FRAG = /* glsl */ `${COMMON}${ROOM_GLSL}
 varying vec3 vP, vN; centroid varying vec3 vC; varying vec2 vUv2; centroid varying vec4 vB0, vB1;
 uniform sampler2D tD, tN, tR; uniform vec3 uAvg; uniform float uScale, uBump, uRough, uMetal, uGrime, uDetail; uniform vec2 uRoughMap;
 void main(){
@@ -85,6 +86,8 @@ void main(){
   vec3 F0=mix(vec3(.04),alb,uMetal); float nv=max(dot(N,V),0.);
   vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*fres(nv);
   vec3 env=skyRough(R,rough)*smoothstep(-.35-rough*.4,.12,R.y)*smoothstep(0.,.55,sv+.05)+(E-sv*.0)*.35*rough;
+  // 매장 안: 하늘 대신 매장이 비친다
+  if(uShop>.002&&uLite<.5){ vec3 q=inStore(vP); if(within(q)){ vec3 rl=dirIn(R); env=mix(env,roomRef(q,rl+step(abs(rl),vec3(1e-4))*1e-4,R,clamp(1.5+rough*6.5,0.,6.))*(1.-rough*.55)+E*.12*rough,uShop); } }
   #ifdef MATTE
     vec3 c=alb*E;
   #else
@@ -113,17 +116,18 @@ const DEFS: Partial<Record<MatKey, Def>> = {
   cloth: { map: 'floor', avg: 0x565654, scale: 1.4, bump: 0.15, rough: 0.95, grime: 0.25, detail: 0.2, matte: true },
   turf: { rough: 1, matte: true, turf: true },
   sign: { rough: 0.4, grime: 0.06, sign: true },
+  goods: { rough: 0.3, sign: true },
 };
 const cache = new Map<string, THREE.Texture>();
 const load = (f: string, srgb: boolean) => { let t = cache.get(f); if (!t) cache.set(f, (t = tex(f, srgb))); return t; };
 
-let signTex: THREE.Texture | null = null;
+let signTex: THREE.Texture | null = null, goodsTex: THREE.Texture | null = null;
 /** 간판 그림은 글꼴을 읽은 뒤에 만들어지므로 재질보다 먼저 넣어 준다 */
-export const setSignTexture = (t: THREE.Texture) => { signTex = t; };
+export const setSignTexture = (t: THREE.Texture, goods: THREE.Texture) => { signTex = t; goodsTex = goods; };
 
 export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   const d = DEFS[k]!, u: Record<string, THREE.IUniform> = {
-    ...U, uScale: { value: d.scale ?? 1 }, uBump: { value: d.bump ?? 0 }, uRough: { value: d.rough }, uMetal: { value: d.metal ?? 0 }, uGrime: { value: d.grime ?? 0 }, uDetail: { value: d.detail ?? 0 },
+    ...U, ...ROOM, uScale: { value: d.scale ?? 1 }, uBump: { value: d.bump ?? 0 }, uRough: { value: d.rough }, uMetal: { value: d.metal ?? 0 }, uGrime: { value: d.grime ?? 0 }, uDetail: { value: d.detail ?? 0 },
     uRoughMap: { value: new THREE.Vector2(...(d.roughMap ?? [0, 0])) }, uAvg: { value: new THREE.Vector3(...new THREE.Color(d.avg ?? 0xffffff).toArray()) }, tD: { value: null }, tN: { value: null }, tR: { value: null },
   };
   const defines: Record<string, number> = {};
@@ -135,7 +139,7 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   if (d.matte) defines.MATTE = 1;
   if (d.turf) defines.TURF = 1;
   if (d.sway) defines.SWAY = 1;
-  if (d.sign) { defines.SIGN = 1; u.tD.value = signTex; }
+  if (d.sign) { defines.SIGN = 1; u.tD.value = k === 'goods' ? goodsTex : signTex; }
   return new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT, fragmentShader: FRAG, side: d.double ? THREE.DoubleSide : THREE.FrontSide, name: k });
 }
 
@@ -149,12 +153,27 @@ export const glowMaterial = () => new THREE.ShaderMaterial({
     vec4 w=m*vec4(position,1.); vC=aCol; vP=(uSiteInv*w).xyz; vG=uv; gl_Position=projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `${COMMON} varying vec3 vP; centroid varying vec3 vC; centroid varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=clamp(vC,0.,1.)*(clamp(vG.y,0.,16.)*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
 });
-/** 유리: 하늘과 주변을 약하게 비추고 안쪽이 보인다 */
+/**
+ * 유리. 바깥쪽에서 보면 하늘이, 매장 안쪽에서 보면 매장이 옅게 비친다.
+ * 빗방울은 비를 맞은 바깥 유리에만, 가까이서만 하나씩 보인다. 방울 속에는 바깥이 거꾸로 맺혀 위가 어둡고 아래가 밝다.
+ */
 export const glassMaterial = () => new THREE.ShaderMaterial({
-  uniforms: { ...U }, name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { ...U, ...ROOM }, name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide,
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   vertexShader: `${SITE_VERT} varying vec3 vP, vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `${COMMON} varying vec3 vP, vN; void main(){ vec3 V=normalize(uCam-vP), N=normalize(vN); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); float F=.05+.95*fres(dot(N,V));
-    float drops=smoothstep(.69,.74,texture2D(uCloudTex,vec2(vP.x+vP.z,vP.y)*1.7).a)*.04;
-    gl_FragColor=vec4(skyRough(R,.05)*F*.7+drops*uBase[3]*.4, clamp(F*.8+.05+drops,0.,1.)); }`,
+  fragmentShader: `${COMMON}${ROOM_GLSL} varying vec3 vP, vN;
+    /** 방울 하나: xy는 방울 안의 자리, z는 덮은 정도 */
+    vec3 bead(vec2 p, float cell, float size, float keep, float px){ vec2 id=floor(p/cell), h=hash22(id+3.1), k=hash22(id*1.7+9.); float r=size*(.35+.65*h.x*h.x); vec2 c=(id+.5+(k-.5)*(1.-2.2*size/cell))*cell, d=(p-c)*vec2(1.,.86+.1*k.y)/r; return vec3(d,step(h.y,keep)*clamp((1.-length(d))*r/px+.5,0.,1.)); }
+    void main(){ vec3 to=uCam-vP; float dist=length(to); vec3 V=to/dist, N=normalize(vN); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); float F=.05+.95*fres(dot(N,V));
+    vec3 q=inStore(vP), nl=dirIn(N); bool shop=vP.y<3.&&within(q+nl*.12), skin=vP.y<3.&&(abs(q.z-RM1.z)<.12||q.x<RM0.x+.1); // skin: 바깥 공기와 닿는 유리
+    vec3 ref=skyRough(R,.05)*.7; float a=F*.8+.05;
+    if(shop&&uShop>.002&&uLite<.5){ vec3 rl=dirIn(R); ref=mix(ref,roomRef(q+nl*.03,rl+step(abs(rl),vec3(1e-4))*1e-4,R,1.)*.62,uShop); a=mix(a,F*.7+.02,uShop); }
+    vec3 col=ref*F; float px=max(length(fwidth(vP)),1e-5), close=clamp(.0022/px-.35,0.,1.);
+    float far=smoothstep(.69,.74,texture2D(uCloudTex,vec2(vP.x+vP.z,vP.y)*1.7).a)*.04*(1.-close)*(skin&&uShop>.5?0.:1.); col+=far*uBase[3]*.4; a+=far;
+    if(skin&&close>0.&&uLite<.5){ vec2 p=vec2(q.x<RM0.x+.1?q.z:q.x,vP.y); float open=q.x<RM0.x+.1?1.:smoothstep(1.9,.5,vP.y)*.55; // 정면은 차양이 가려 아래쪽에만 튄다
+      float wetness=open*smoothstep(.34,.62,texture2D(uCloudTex,p*.23).b*.6+texture2D(uCloudTex,p*.9).a*.4+.06);
+      vec3 b=bead(p,.023,.0056,.30*wetness,px), s=bead(p+7.3,.0095,.0018,.30*wetness,px); if(s.z>b.z) b=s;
+      float m=b.z*close; if(m>.002){ float up=b.y*.5+.5, rim=smoothstep(.62,1.,length(b.xy)); vec3 sky=skyRough(normalize(vec3(-V.x,.18+.3*(1.-up),-V.z)),.1), low=uHaze*.10+uBase[3]*(shop?.010:.05); // 거꾸로 맺힌 바깥
+        vec3 inb=mix(sky*.85,low,smoothstep(.28,.72,up))*(1.-.55*rim)+uBase[3]*.045*smoothstep(.34,.12,length(b.xy-vec2(-.3,.42))); float o=m*.62; col=mix(col,inb*o+col*(1.-o),1.); a=a+(1.-a)*o; } }
+    gl_FragColor=vec4(col,clamp(a,0.,1.)); }`,
 });

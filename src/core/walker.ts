@@ -1,5 +1,5 @@
 /** 키보드와 마우스 입력을 받아 Viewpoint를 움직인다. */
-import { resolve } from '../world/colliders';
+import { floorAt, resolve } from '../world/colliders';
 import { EYE } from '../world/layout';
 import type { Viewpoint } from './viewpoint';
 
@@ -22,7 +22,7 @@ export class Walker {
     let f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), s = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'); const l = Math.hypot(f, s) || 1, sp = on('ShiftLeft', 'ShiftRight') ? 3.4 : 1.45; f = (f / l) * sp; s = (s / l) * sp;
     const sy = Math.sin(v.yaw), cy = Math.cos(v.yaw), tx = -sy * f + cy * s, tz = -cy * f - sy * s, a = 1 - Math.exp(-dt * 7); this.vx += (tx - this.vx) * a; this.vz += (tz - this.vz) * a;
     const ox = v.pos.x, oz = v.pos.z, n = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vz) * dt) / 0.12)); for (let i = 0; i < n; i++) { v.pos.x += (this.vx * dt) / n; v.pos.z += (this.vz * dt) / n; resolve(v.pos); }
-    v.pos.y += (EYE - v.pos.y) * (1 - Math.exp(-dt * 4));
+    v.pos.y += (EYE + floorAt(v.pos.x, v.pos.z) - v.pos.y) * (1 - Math.exp(-dt * 6)); // 매장 바닥은 18cm 높다
     const real = dt > 0 ? Math.hypot(v.pos.x - ox, v.pos.z - oz) / dt : 0, foot = Math.floor(this.phase / Math.PI + 0.5); this.phase += real * dt * (real > 2.3 ? 3.5 : 4.3); if (Math.floor(this.phase / Math.PI + 0.5) > foot) this.onStep(real); // 눈높이가 가장 낮을 때 발이 닿는다
     this.sway += (Math.min(real / 1.45, 1.5) - this.sway) * (1 - Math.exp(-dt * 6));
     v.offset.set(cy * Math.sin(this.phase) * 0.011 * this.sway, -Math.abs(Math.sin(this.phase)) * 0.021 * this.sway + 0.01 * this.sway, -sy * Math.sin(this.phase) * 0.011 * this.sway); v.roll = Math.sin(this.phase) * 0.0011 * this.sway;

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { signUv } from './signs';
 
-export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow' | 'turf';
+export type MatKey = 'steel' | 'conc' | 'floor' | 'tile' | 'paint' | 'panel' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow' | 'turf' | 'goods';
 /** 켜지는 시점이 같은 발광체 묶음. 순서는 셰이더의 uGlow와 같다. */
 export const GLOW = { store: 0, park: 1, orange: 2, green: 3, road: 4, train: 5, always: 6, flash: 7 } as const;
 /** prims: 면 조각마다 [색인 시작, 정점 시작, 가로 칸 수 | 세로 칸 수 << 16]. 멀리 있는 작은 조각을 빼고 그릴 때 쓴다. */
@@ -145,5 +145,5 @@ export class Geo {
 
 export interface Light { basis: 'store' | 'park' | 'orange' | 'green' | 'road'; pos: THREE.Vector3; dir: THREE.Vector3; power: number; /** 빔 폭: cos^n */ n: number; rect?: [THREE.Vector3, THREE.Vector3]; range: number; /** 끝으로 갈수록 0이 되게 한다 */ fade?: boolean }
 /** 한 번 만들어 여러 자리에 놓는 덩어리. 빛은 bakeAt번째 자리에서 굽는다. */
-export interface Chunk { name: string; geo: Geo; z: number[]; bakeAt: number; lights: Light[] }
+export interface Chunk { name: string; geo: Geo; z: number[]; bakeAt: number; lights: Light[]; /** near: 매장 안이나 문 앞에서만, far: 그 밖에서만 그린다 */ show?: 'near' | 'far' }
 export { V as v3 };

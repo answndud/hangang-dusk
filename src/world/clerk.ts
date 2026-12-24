@@ -1,4 +1,4 @@
-/** 편의점 점원. 유리 너머 4m쯤에서 보는 사람이라 얼굴과 옷의 큰 모양까지만 만든다. 발이 0, 앞이 +Z */
+/** 편의점 점원. 계산대를 사이에 두고 1.3m쯤까지 다가가 볼 수 있어 눈, 코, 입의 굴곡과 모자까지 만든다. 발이 0, 앞이 +Z */
 import { rgb, v3, type Geo } from './geo';
 
 /** 가로로 자른 타원: 높이, 앞뒤로 밀린 정도, 가로 반지름, 앞뒤 반지름 */
@@ -13,7 +13,10 @@ function loft(g: Geo, r: Ring[], n: number, m: number, a0 = -Math.PI, a1 = Math.
 }
 /** 굵기가 변하는 팔다리: 점마다 [x, y, z, 반지름] */
 function limb(g: Geo, p: [number, number, number, number][], n = 12, m = 12) {
-  g.grid(n, m, (u, v) => { const [x, y, z, r] = along(p, v), q = along(p, v + 0.02), o = along(p, v - 0.02), t = v3(q[0] - o[0], q[1] - o[1], q[2] - o[2]).normalize(), s = (Math.abs(t.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0)).cross(t).normalize(), k = t.clone().cross(s), a = u * Math.PI * 2, nn = s.multiplyScalar(Math.cos(a)).addScaledVector(k, Math.sin(a)); return [v3(x, y, z).addScaledVector(nn, r), nn.clone(), u * 6.28 * r, v * 0.5]; });
+  // 마디마다 앞 마디의 방향을 이어받아, 굽은 자리에서 겉면이 꼬이거나 찢어지지 않게 한다
+  const f = Array.from({ length: m + 1 }, (_, j) => { const v = j / m, q = along(p, v + 0.02), o = along(p, v - 0.02); return { at: along(p, v), t: v3(q[0] - o[0], q[1] - o[1], q[2] - o[2]).normalize(), s: v3(0, 0, 0) }; });
+  f.forEach((k, j) => { k.s = j ? f[j - 1].s.clone() : Math.abs(k.t.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0).cross(k.t); k.s.addScaledVector(k.t, -k.s.dot(k.t)).normalize(); });
+  g.grid(n, m, (u, v) => { const { at: [x, y, z, r], t, s } = f[Math.round(v * m)], a = u * Math.PI * 2, nn = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(t.clone().cross(s), Math.sin(a)); return [v3(x, y, z).addScaledVector(nn, r), nn.clone(), u * 6.28 * r, v * 0.5]; });
 }
 const blob = (g: Geo, x: number, y: number, z: number, rx: number, ry: number, rz: number, n = 10) => g.at(x, y, z, 0, () => loft(g, Array.from({ length: 7 }, (_, i): Ring => { const a = (i / 6 - 0.5) * Math.PI; return [Math.sin(a) * ry, 0, Math.cos(a) * rx, Math.cos(a) * rz]; }), n, 8));
 
@@ -32,18 +35,39 @@ export function clerk(g: Geo) {
   g.use('cloth', TRIM); loft(g, TORSO.slice(1, 6), 2, 16, -0.035, 0.035, 0.004); loft(g, [[0.8, 0, 0.17, 0.12], [0.822, 0, 0.17, 0.12]], 28, 1, -Math.PI, Math.PI, 0.003);
   g.use('paint', rgb(0xf0eee6)); g.at(0.078, 1.27, 0.112, 0.42, () => g.box(0.062, 0.024, 0.005, 0, 0, 0)); g.use('cloth', rgb(0x185a61)); for (const s of [-1, 1]) g.at(s * 0.09, 0.95, 0.103, s * 0.5, () => g.box(0.085, 0.09, 0.008, 0, 0, 0));
   // 소매와 깃, 손은 계산대 위에
-  g.use('cloth', SHIRT); for (const s of [-1, 1]) limb(g, [[s * 0.145, 1.375, -0.008, 0.05], [s * 0.2, 1.3, -0.004, 0.056], [s * 0.232, 1.17, 0.012, 0.047], [s * 0.222, 1.075, 0.075, 0.043], [s * 0.178, 1.045, 0.2, 0.036], [s * 0.15, 1.035, 0.262, 0.034]], 14, 18);
+  g.use('cloth', SHIRT); for (const s of [-1, 1]) limb(g, [[s * 0.09, 1.395, -0.01, 0.022], [s * 0.135, 1.383, -0.009, 0.046], [s * 0.176, 1.335, -0.006, 0.052], [s * 0.2, 1.25, 0, 0.049], [s * 0.213, 1.15, 0.018, 0.045], [s * 0.208, 1.08, 0.07, 0.043], [s * 0.182, 1.05, 0.16, 0.038], [s * 0.153, 1.036, 0.252, 0.032]], 16, 28);
+  for (const s of [-1, 1]) limb(g, [[s * 0.16, 1.0385, 0.232, 0.036], [s * 0.1515, 1.0355, 0.258, 0.0355]], 16, 2); // 소맷부리
   loft(g, [[1.415, -0.012, 0.075, 0.066], [1.445, -0.01, 0.06, 0.058], [1.468, -0.006, 0.056, 0.056]], 18, 4, -Math.PI, Math.PI, 0.004);
   g.use('cloth', SKIN); for (const s of [-1, 1]) { limb(g, [[s * 0.152, 1.034, 0.25, 0.024], [s * 0.142, 1.026, 0.3, 0.023]], 10, 3); blob(g, s * 0.135, 1.016, 0.335, 0.034, 0.018, 0.046); for (let i = 0; i < 4; i++) limb(g, [[s * 0.135 + (i - 1.5) * 0.017, 1.018, 0.36, 0.0095], [s * 0.132 + (i - 1.5) * 0.018, 1.012, 0.392, 0.0085], [s * 0.13 + (i - 1.5) * 0.018, 1.004, 0.418 - Math.abs(i - 1.4) * 0.006, 0.007]], 6, 4); }
   limb(g, [[0, 1.42, -0.012, 0.05], [0, 1.47, -0.004, 0.046], [0, 1.54, 0, 0.046]], 14, 4);
-  // 머리는 창밖을 보며 조금 돌린다
+  // 머리는 손님이 드나드는 문 쪽으로 조금 돌린다
   g.at(0, 0, 0, 0.5, () => {
-    g.use('cloth', SKIN); loft(g, HEAD, 26, 26); for (const s of [-1, 1]) blob(g, s * 0.076, 1.612, -0.004, 0.009, 0.026, 0.016);
-    limb(g, [[0, 1.632, face(0, 1.632) - 0.006, 0.007], [0, 1.606, face(0, 1.606) + 0.001, 0.009], [0, 1.588, face(0, 1.588) + 0.005, 0.0115]], 10, 5); blob(g, 0, 1.586, face(0, 1.586) + 0.005, 0.015, 0.008, 0.01);
-    for (const s of [-1, 1]) { const x = s * 0.031, z = face(x, 1.63); g.use('cloth', rgb(0xe8e2da)); blob(g, x, 1.63, z - 0.003, 0.0125, 0.0058, 0.005); g.use('paint', INK); blob(g, x + 0.001, 1.63, z + 0.0005, 0.0056, 0.0056, 0.0025, 8); g.use('cloth', INK); limb(g, [[x - 0.014, 1.6345, z - 0.001 - (s < 0 ? 0.004 : 0), 0.0012], [x, 1.638, z + 0.001, 0.0018], [x + 0.014, 1.6345, z - 0.001 - (s > 0 ? 0.004 : 0), 0.0012]], 5, 5); limb(g, [[s * 0.016, 1.65, face(0.016, 1.65), 0.0022], [s * 0.032, 1.654, face(0.032, 1.654), 0.0028], [s * 0.048, 1.65, face(0.048, 1.65), 0.0015]], 5, 5); }
-    g.use('cloth', LIP); limb(g, [[-0.021, 1.5585, face(0.021, 1.558), 0.0015], [0, 1.556, face(0, 1.556) + 0.001, 0.0042], [0.021, 1.5585, face(0.021, 1.558), 0.0015]], 6, 6);
-    // 앞머리는 이마 위에서 옆으로 넘긴다
-    g.use('cloth', rgb(0x241c1c)); loft(g, HAIR, 26, 18); for (let i = 0; i < 9; i++) { const x = -0.062 + i * 0.0155, y = 1.672 + Math.abs(i - 2.4) * 0.0022; limb(g, [[x * 0.72 + 0.012, 1.722, 0.066 - Math.abs(x) * 0.3, 0.013], [x * 0.95, 1.7, face(Math.min(0.06, Math.abs(x)), 1.7) + 0.003, 0.011], [x - 0.006, y, face(Math.min(0.062, Math.abs(x)), y) + 0.001, 0.004]], 7, 5); }
-    for (const s of [-1, 1]) limb(g, [[s * 0.073, 1.69, 0.024, 0.014], [s * 0.078, 1.65, 0.016, 0.009], [s * 0.077, 1.617, 0.014, 0.003]], 7, 5);
+    head(g, SKIN, LIP); for (const s of [-1, 1]) { blob(g, s * 0.0765, 1.61, -0.004, 0.008, 0.026, 0.016, 12); blob(g, s * 0.081, 1.612, 0.0, 0.004, 0.015, 0.008, 8); }
+    for (const s of [-1, 1]) {
+      const x = s * 0.0305, y = 1.631, z = skin(x, y); g.use('paint', rgb(0xe9e4dc)); blob(g, x, y, z - 0.0035, 0.0135, 0.0066, 0.0075, 14); g.use('paint', rgb(0x3a2418)); blob(g, x + 0.0008, y + 0.0004, z + 0.0008, 0.0062, 0.0062, 0.0037, 14); g.use('paint', rgb(0x0a0708)); blob(g, x + 0.0009, y + 0.0004, z + 0.0026, 0.0032, 0.0034, 0.0023, 10); g.use('paint', rgb(0xffffff)); blob(g, x + 0.0028, y + 0.0026, z + 0.0041, 0.0011, 0.0011, 0.0008, 6);
+      const lid = (dy: number, r: number, bow: number, col: number) => { g.use('cloth', rgb(col)); limb(g, [-1, -0.5, 0, 0.5, 1].map((k): [number, number, number, number] => { const q = x + k * 0.0148, e = y + dy + bow * (1 - k * k) - 0.0005 * k * s; return [q, e, skin(q, e) + 0.0012 - Math.abs(k) * 0.002, r * (1 - 0.55 * k * k)]; }), 6, 10); };
+      lid(0.0012, 0.0031, 0.0062, 0xc99a80); lid(-0.0008, 0.0013, 0.0066, 0x1c1719); lid(-0.0016, 0.0019, -0.0052, 0xcfa088); // 윗눈꺼풀, 속눈썹 선, 아랫눈꺼풀
+      g.use('cloth', rgb(0x2a201e)); limb(g, [[s * 0.0155, 1.6505, 0], [s * 0.026, 1.6555, 0], [s * 0.038, 1.6565, 0], [s * 0.05, 1.651, 0]].map(([a, b], i): [number, number, number, number] => [a, b, skin(a, b) + 0.0004, [0.0022, 0.003, 0.0026, 0.001][i]]), 6, 12);
+    }
+    g.use('cloth', rgb(0x241c1c)); loft(g, HAIR.slice(0, 5), 30, 14); for (let i = 0; i < 9; i++) { const x = -0.062 + i * 0.0155, y = 1.676 + Math.abs(i - 2.4) * 0.002; limb(g, [[x * 0.8 + 0.01, 1.712, 0.07 - Math.abs(x) * 0.3, 0.011], [x * 0.95, 1.695, face(Math.min(0.06, Math.abs(x)), 1.695) + 0.003, 0.009], [x - 0.005, y, face(Math.min(0.062, Math.abs(x)), y) + 0.0015, 0.003]], 7, 5); }
+    for (const s of [-1, 1]) limb(g, [[s * 0.074, 1.69, 0.024, 0.013], [s * 0.078, 1.65, 0.016, 0.009], [s * 0.077, 1.617, 0.014, 0.003]], 7, 5);
+    // 물결편의점 모자: 둥근 몸통과 챙, 앞의 노란 표식
+    g.use('cloth', VEST); loft(g, [[1.698, -0.004, 0.089, 0.104], [1.72, -0.004, 0.0905, 0.1055], [1.755, -0.006, 0.084, 0.098], [1.785, -0.008, 0.06, 0.07], [1.8, -0.009, 0.026, 0.03], [1.803, -0.009, 0.001, 0.001]], 32, 14); g.use('cloth', TRIM); loft(g, [[1.697, -0.004, 0.0895, 0.1045], [1.707, -0.004, 0.091, 0.106]], 32, 1, -Math.PI, Math.PI, 0.0008); blob(g, 0, 1.804, -0.009, 0.008, 0.004, 0.008, 10);
+    g.use('cloth', VEST); for (const k of [1, -1]) g.grid(18, 5, (u, v) => { const a = (k > 0 ? u : 1 - u) * 2.5 - 1.25, r = v * 0.062 * Math.cos(a * 0.92) ** 0.6; return [v3(Math.sin(a) * (0.0895 + r * 0.35), 1.702 + (k > 0 ? 0.0025 : 0) - v * v * 0.012 * Math.cos(a) - Math.abs(Math.sin(a)) * 0.006, -0.004 + Math.cos(a) * 0.1045 + r), v3(0, k, 0.2 * v), u * 0.2, v * 0.06]; }); g.use('paint', TRIM); g.at(0, 1.738, 0.098, 0, () => { for (const y of [-0.006, 0.006]) g.tube(Array.from({ length: 9 }, (_, i) => v3((i - 4) * 0.0055, y + Math.sin(i * 1.57) * 0.003, -0.0007 * (i - 4) ** 2 * 0.2)), 0.002, 5); }, -0.12);
   });
+}
+const G = (x: number, w: number) => Math.exp(-((x / w) ** 2));
+/** 얼굴의 굴곡: 눈두덩, 콧대와 코끝, 광대, 입술, 턱. 앞으로 나온 정도(m) */
+function relief(x: number, y: number) {
+  const a = Math.abs(x), up = Math.min(1, Math.max(0, (1.652 - y) / 0.052)), under = Math.min(1, Math.max(0, (y - 1.581) / 0.009)), nose = y < 1.655 ? 0.0165 * up ** 1.3 * G(x, 0.0068 + 0.0055 * up) * under ** 0.7 + 0.0055 * (G(a - 0.0105, 0.0052) * G(y - 1.5905, 0.0065)) : 0;
+  const lip = 0.0042 * G(x, 0.021) * (G(y - 1.5605, 0.0045) + 1.15 * G(y - 1.5515, 0.005)) - 0.0034 * G(y - 1.5562, 0.0014) * G(x, 0.02);
+  return nose + lip - 0.0062 * G(a - 0.03, 0.0165) * G(y - 1.632, 0.0105) + 0.0018 * G(a - 0.028, 0.02) * G(y - 1.654, 0.006) + 0.003 * G(a - 0.044, 0.018) * G(y - 1.603, 0.016) + 0.0036 * G(x, 0.02) * G(y - 1.522, 0.012) - 0.0016 * G(x, 0.02) * G(y - 1.5385, 0.005) - 0.001 * G(x, 0.0035) * G(y - 1.571, 0.006);
+}
+const skin = (x: number, y: number) => face(x, y) + relief(x, y);
+function head(g: Geo, col: [number, number, number], lip: [number, number, number]) {
+  const p = g.part('cloth'), from = p.pos.length / 3, n = 52, m = 58, pts: [number, number, number][] = [];
+  // 앞쪽에 정점을 몰아 둔다
+  const S = (u: number, v: number) => { const t = u * 2 - 1, a = Math.sign(t) * Math.PI * Math.abs(t) ** 1.55, [y, z, rx, rz] = along(HEAD, v), x = Math.sin(a) * Math.max(rx, 0.001), c = Math.cos(a); return v3(x, y, z + c * Math.max(rz, 0.001) + (c > 0 ? relief(x, y) * Math.min(1, c * 3) : 0)); };
+  g.use('cloth', col); g.grid(n, m, (u, v) => { const e = 0.006, c = Math.min(0.995, Math.max(0.005, v)), u0 = Math.max(0, u - e), u1 = Math.min(1, u + e), q = S(u, v), nn = S(u1, c).sub(S(u0, c)).cross(S(u, c + 0.004).sub(S(u, c - 0.004))); pts.push([q.x, q.y, q.z]); return [q, nn, u * 0.5, q.y]; });
+  pts.forEach(([x, y, z], i) => { const f = z > 0.03 ? 1 : 0, l = f * Math.min(1, G(x, 0.0205) ** 0.7 * (G(y - 1.561, 0.0042) + G(y - 1.5513, 0.0048))) ** 1.6, b = f * 0.3 * G(Math.abs(x) - 0.043, 0.017) * G(y - 1.6, 0.015) + f * 0.18 * G(x, 0.012) * G(y - 1.594, 0.008), d = f * (0.55 * G(y - 1.5562, 0.0012) * G(x, 0.019) + 0.5 * G(Math.abs(x) - 0.0062, 0.0026) * G(y - 1.5835, 0.0026) + 0.16 * G(Math.abs(x) - 0.03, 0.018) * G(y - 1.643, 0.006)); const to = [0.62, 0.24, 0.19]; for (let c = 0; c < 3; c++) { let k = col[c] + (lip[c] - col[c]) * l * 0.85; k += (to[c] - k) * b; p.col[(from + i) * 3 + c] = k * (1 - d); } });
 }

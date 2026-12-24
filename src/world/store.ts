@@ -1,16 +1,18 @@
 /** 물결편의점. 로컬 +Z가 정면(동쪽 광장), 로컬 -X가 강 쪽. 상호와 상품은 지어낸 것이다. */
 import { rng } from '../core/rng';
-import { clerk } from './clerk';
 import { GLOW, Geo, rgb, v3, type Light } from './geo';
-import { STORE } from './layout';
+import { SHOP, STORE } from './layout';
+import { room } from './shop';
 
-const DARK = rgb(0x2c2f34), GALV = rgb(0x9a9ea2), PANEL = rgb(0xa9adb0), WHITE = rgb(0xe6e4dc), WARM = rgb(0xffe9c8), F = 0.18; // 실내 바닥 높이
+const DARK = rgb(0x2c2f34), GALV = rgb(0x9a9ea2), PANEL = rgb(0xa9adb0), WHITE = rgb(0xe6e4dc), WARM = rgb(0xffe9c8), F = SHOP.floor;
 
+/** 매장 안의 세부와 상품. 가까울 때와 멀 때 다른 모양을 그리려고 덩어리를 나눈다 */
+export const atStore = (g: Geo, fn: () => void) => g.at(STORE.x, 0, STORE.z, STORE.rot, fn);
 export function store(g: Geo, lights: Light[]) {
   const { w, d, h } = STORE, W = w / 2, D = d / 2, r = rng(404);
   const world = (x: number, y: number, z: number) => v3(STORE.x + x * Math.cos(STORE.rot) + z * Math.sin(STORE.rot), y, STORE.z - x * Math.sin(STORE.rot) + z * Math.cos(STORE.rot));
   const out = v3(Math.sin(STORE.rot), 0, Math.cos(STORE.rot)), side = v3(Math.cos(STORE.rot), 0, -Math.sin(STORE.rot));
-  g.at(STORE.x, 0, STORE.z, STORE.rot, () => { shell(g, W, D, h); inside(g, W, D, r); front(g, W, D); outside(g, W, D, h); upstairs(g, W, D, r); });
+  g.at(STORE.x, 0, STORE.z, STORE.rot, () => { shell(g, W, D, h); room(g, W, D); front(g, W, D); outside(g, W, D, h); upstairs(g, W, D, r); });
   upstairsLights(W, D, (x, y, z, dir, power, n, range) => lights.push({ basis: 'store', pos: world(x, y, z), dir: side.clone().multiplyScalar(dir[0]).addScaledVector(out, dir[2]).add(v3(0, dir[1], 0)).normalize(), power, n, range }));
   // 천장 등, 냉장고 등, 간판과 차양 아래 등
   for (const z of [-2.1, 0, 2.1]) lights.push({ basis: 'store', pos: world(0, 2.93, z), dir: v3(0, -1, 0), power: 1.9, n: 1, rect: [side.clone().multiplyScalar(w - 1.4), out.clone().multiplyScalar(0.7)], range: 40 });
@@ -30,8 +32,11 @@ function shell(g: Geo, W: number, D: number, h: number) {
   let x = -W; for (const [p, q] of [...win, [W, W]]) { g.box(p - x, b - a, 0.14, (p + x) / 2, (a + b) / 2, D - 0.07, { seg: 0.4 }); x = q; }
   g.use('panel', PANEL); // 옆벽과 뒷벽은 골판
   g.box(0.14, h - y0, d, -W + 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(0.14, h - y0, d, W - 0.07, (h + y0) / 2, 0, { seg: 0.7 }); g.box(w, h - y0, 0.14, 0, (h + y0) / 2, -D + 0.07, { seg: 0.7 }); g.use('paint', PANEL); g.box(w, 0.12, d, 0, h - 0.2, 0, { seg: 0.9 }); g.use('panel', PANEL);
-  g.box(0.16, 2.9, d, -W + 0.08, 1.6, 0, { seg: 0.6 }, 'b'); g.box(0.16, 2.9, d, W - 0.08, 1.6, 0, { seg: 0.6 }, 'b'); g.box(w, 2.9, 0.16, 0, 1.6, -D + 0.08, { seg: 0.6 }, 'b');
-  g.use('paint', WHITE); g.box(w, 0.1, d, 0, 3.02, 0, { seg: 0.7 }); // 천장
+  // 1층 옆벽과 뒷벽. 안쪽 면은 shop.ts의 도장한 벽이 덮는다. 강 쪽 벽은 넓은 창을 뚫었다
+  const R = SHOP.river, wall = (z0: number, z1: number, y0: number, y1: number) => g.box(0.15, y1 - y0, z1 - z0, -W + 0.075, (y0 + y1) / 2, (z0 + z1) / 2, { seg: 0.6 }, 'eb');
+  wall(-D, R.z0, 0.15, 3.05); wall(R.z1, D, 0.15, 3.05); wall(R.z0, R.z1, 0.15, R.y0); wall(R.z0, R.z1, R.y1, 3.05); g.box(0.15, 2.9, d, W - 0.075, 1.6, 0, { seg: 0.6 }, 'bw'); g.box(w, 2.9, 0.15, 0, 1.6, -D + 0.075, { seg: 0.6 }, 'bs');
+  g.use('metal', DARK); { const xm = -W + 0.08, n = 3, L = (R.z1 - R.z0) / n; for (let i = 0; i <= n; i++) g.box(0.17, R.y1 - R.y0, 0.05, xm, (R.y0 + R.y1) / 2, R.z0 + i * L + (i === 0 ? 0.025 : i === n ? -0.025 : 0), { seg: 0.6 }); for (const [y, t] of [[R.y0 + 0.02, 0.04], [R.y1 - 0.025, 0.05]]) g.box(0.17, t, R.z1 - R.z0, xm, y, (R.z0 + R.z1) / 2, { seg: 0.6 }); g.use('metal', rgb(0x8d9194)); g.box(0.12, 0.02, R.z1 - R.z0 + 0.1, -W - 0.05, R.y0 - 0.005, (R.z0 + R.z1) / 2, { seg: 0.6 }); g.use('glass', [1, 1, 1]); for (let i = 0; i < n; i++) { const a = R.z0 + i * L + 0.03, b = a + L - 0.06; g.quad(v3(xm - 0.02, R.y0 + 0.04, a), v3(xm - 0.02, R.y0 + 0.04, b), v3(xm - 0.02, R.y1 - 0.05, b), v3(xm - 0.02, R.y1 - 0.05, a)); } }
+  g.use('paint', WHITE); g.box(w, 0.1, d, 0, 3.02, 0, { seg: 0.35 }, 't'); // 천장
   // 2층 창: 안쪽은 불 켜진 식당
   for (const [i, [p, q]] of win.entries()) {
     g.use('metal', DARK); for (const e of [p, q]) g.box(0.05, b - a, 0.18, e, (a + b) / 2, D - 0.06); for (const e of [a, b]) g.box(q - p, 0.05, 0.18, (p + q) / 2, e, D - 0.06); g.box(0.03, b - a, 0.05, (p + q) / 2, (a + b) / 2, D - 0.06);
@@ -39,67 +44,21 @@ function shell(g: Geo, W: number, D: number, h: number) {
     g.use('glass', [1, 1, 1]); g.quad(v3(p, a, D - 0.05), v3(q, a, D - 0.05), v3(q, b, D - 0.05), v3(p, b, D - 0.05));
   }
   // 외벽 패널 이음과 물끊기, 지붕 턱
-  g.use('metal', rgb(0x7d8184)); for (let q = -W; q <= W + 0.01; q += 1.1) for (const s of [-1, 1]) if (s < 0 || q < 0.4) g.box(0.025, h - y0, 0.02, q, (h + y0) / 2, s * (D + 0.004)); for (let q = -D; q <= D + 0.01; q += 1.1) for (const s of [-1, 1]) { g.box(0.02, h - y0, 0.025, s * (W + 0.004), (h + y0) / 2, q); g.box(0.02, 2.8, 0.025, s * (W + 0.004), 1.6, q); }
+  g.use('metal', rgb(0x7d8184)); for (let q = -W; q <= W + 0.01; q += 1.1) for (const s of [-1, 1]) if (s < 0 || q < 0.4) g.box(0.025, h - y0, 0.02, q, (h + y0) / 2, s * (D + 0.004)); for (let q = -D; q <= D + 0.01; q += 1.1) for (const s of [-1, 1]) { g.box(0.02, h - y0, 0.025, s * (W + 0.004), (h + y0) / 2, q); const cut = s < 0 && q > SHOP.river.z0 && q < SHOP.river.z1; g.box(0.02, cut ? 0.62 : 2.8, 0.025, s * (W + 0.004), cut ? 0.51 : 1.6, q); }
   g.box(w + 0.16, 0.14, 0.16, 0, h, D); g.box(w + 0.16, 0.14, 0.16, 0, h, -D); g.box(0.16, 0.14, d, W, h, 0); g.box(0.16, 0.14, d, -W, h, 0); g.box(w + 0.1, 0.06, d + 0.1, 0, 3.07, 0);
 }
 
-/** 선반 한 면에 상품을 채운다. dir은 바라보는 쪽(로컬 ±Z) */
-function shelf(g: Geo, r: () => number, x0: number, x1: number, z: number, dir: 1 | -1, hs: number[], dep: number, kind: 'pack' | 'box' | 'cup' | 'can') {
-  g.use('paint', WHITE); for (const y of hs) g.box(x1 - x0, 0.025, dep, (x0 + x1) / 2, F + y, z + (dir * dep) / 2);
-  g.use('paint', rgb(0xe8d48a)); for (const y of hs) g.box(x1 - x0, 0.035, 0.008, (x0 + x1) / 2, F + y - 0.005, z + dir * (dep + 0.004));
-  hs.forEach((y, k) => {
-    let id = Math.floor(r() * 12), left = 2 + Math.floor(r() * 3); const step = kind === 'pack' ? 0.17 : kind === 'box' ? 0.15 : kind === 'cup' ? 0.125 : 0.075;
-    for (let x = x0 + step * 0.6; x < x1 - step * 0.4; x += step) {
-      if (left-- <= 0) { id = Math.floor(r() * 12); left = 2 + Math.floor(r() * 4); } if (r() < 0.05) continue; // 빈자리
-      const zf = z + dir * (dep - 0.05 - r() * 0.03), yy = F + y + 0.013;
-      if (kind === 'pack') { // 봉지는 크기가 제각각이고 조금씩 삐뚤고, 더러 앞으로 기운다
-        const wd = [0.15, 0.13, 0.165, 0.14][id % 4], hh = wd * [1.4, 1.62, 1.3, 1.5][id % 4], tw = (r() - 0.5) * 0.36, back = r() < 0.12 ? 0.12 : 0, z1 = zf - dir * back; g.sign(`pack${id}`, wd, hh, x + (r() - 0.5) * 0.014, yy + hh / 2, z1, 0, 0, dir > 0 ? tw : Math.PI + tw); g.use('paint', rgb(0x8f7a5c)); g.box(wd * 0.86, hh * 0.86, (dep - back) * 0.6, x, yy + hh * 0.43, z1 - dir * (dep - back) * 0.36, {}, dir > 0 ? 'bs' : 'bn'); }
-      else if (kind === 'box') { const hh = 0.12 + (k % 2) * 0.05; g.sign(`box${id}`, 0.135, hh, x, yy + hh / 2, zf, 0, 0, dir > 0 ? 0 : Math.PI); g.use('paint', rgb(0x8a6a4a)); g.box(0.133, hh, dep * 0.7, x, yy + hh / 2, zf - dir * dep * 0.352, {}, dir > 0 ? 'bs' : 'bn'); }
-      else if (kind === 'cup') { g.signCyl(`cup${id}`, 0.041, 0.053, 0.105, x, yy, zf - dir * 0.02, 9, r() * 0.7 + 1.2); g.use('paint', WHITE); g.cyl(0.056, 0.054, 0.008, x, yy + 0.105, zf - dir * 0.02, 9); }
-      else { const hh = 0.13 + (id % 3) * 0.045; g.signCyl(`can${id}`, 0.031, 0.031, hh, x, yy, zf, 8, r() * 6); g.use('paint', id % 2 ? WHITE : rgb(0x3a6a8a)); if (id % 3) g.cyl(0.026, 0.012, 0.05, x, yy + hh, zf, 8); else g.cyl(0.031, 0.028, 0.01, x, yy + hh, zf, 8); }
-    }
-  });
-}
-
-function inside(g: Geo, W: number, D: number, r: () => number) {
-  const w = W * 2, d = D * 2;
-  g.use('tile', rgb(0xb8b4aa)); g.box(w - 0.3, 0.02, d - 0.2, 0, F - 0.01, 0, { seg: 0.5 }, 'b'); // 줄눈은 재질에서 긋는다
-  g.glow(GLOW.store, 1.9, WARM, () => { for (const z of [-2.1, 0, 2.1]) for (let i = 0; i < 5; i++) g.box(1.32, 0.03, 0.22, -2.96 + i * 1.48, 2.955, z); });
-  g.use('metal', rgb(0xb8b8b4)); for (let x = -4; x < 4.3; x += 0.6) g.box(0.012, 0.012, d - 0.3, x, 2.965, 0); for (const x of [-1.9, 2.4]) { g.box(0.75, 0.03, 0.75, x, 2.955, 1.05); g.use('metal', DARK); for (let i = 0; i < 5; i++) g.box(0.5, 0.012, 0.012, x, 2.935, 0.85 + i * 0.1); g.use('metal', rgb(0xb8b8b4)); }
-  // 뒷벽 왼쪽: 음료 냉장고 다섯 칸
-  const z0 = -D + 0.18; g.use('metal', DARK); g.box(4.15, 0.36, 0.72, -2.1, 2.42, z0 + 0.36); g.box(4.15, 0.16, 0.72, -2.1, F + 0.08, z0 + 0.36); g.sign('headDrink', 3.6, 0.27, -2.1, 2.42, z0 + 0.73, 1.0);
-  g.use('paint', rgb(0xe8eef0)); g.box(4.1, 2.0, 0.03, -2.1, 1.3, z0 + 0.03, { seg: 0.5 });
-  for (let i = 0; i <= 5; i++) { const x = -4.15 + i * 0.82; g.use('metal', DARK); g.box(0.05, 2.0, 0.06, x, 1.3, z0 + 0.72); g.glow(GLOW.store, 1.7, rgb(0xeaf4ff), () => g.box(0.02, 1.8, 0.02, x + (i < 5 ? 0.035 : -0.035), 1.3, z0 + 0.66)); if (i < 5) { g.use('inox', GALV); g.box(0.025, 0.7, 0.03, x + 0.09, 1.3, z0 + 0.78); } }
-  shelf(g, r, -4.1, -0.1, z0 + 0.22, 1, [0.2, 0.55, 0.9, 1.25, 1.6], 0.42, 'can'); shelf(g, r, -4.1, -0.1, z0 + 0.08, 1, [0.2, 0.55, 0.9, 1.25, 1.6], 0.42, 'can');
-  g.use('glass', [1, 1, 1]); g.quad(v3(-4.15, F + 0.16, z0 + 0.74), v3(-0.05, F + 0.16, z0 + 0.74), v3(-0.05, 2.24, z0 + 0.74), v3(-4.15, 2.24, z0 + 0.74));
-  // 뒷벽 오른쪽: 컵라면 벽
-  g.use('paint', rgb(0xd9cdb8)); g.box(3.1, 2.3, 0.05, 1.75, 1.33, z0 + 0.03, { seg: 0.5 }); for (const x of [0.18, 3.32]) g.box(0.05, 2.35, 0.36, x, 1.35, z0 + 0.18);
-  shelf(g, r, 0.2, 3.3, z0 + 0.05, 1, [0.25, 0.52, 0.79, 1.06, 1.33, 1.6, 1.87], 0.28, 'cup'); g.sign('headRamen', 2.0, 0.28, 1.75, 2.62, z0 + 0.1, 0.8);
-  // 가운데 진열대 두 줄, 양쪽 면
-  for (const [z, k] of [[-1.35, 'box'], [0.35, 'pack']] as const) { g.use('paint', WHITE); g.box(4.4, 1.42, 0.05, -1.35, F + 0.71, z, { seg: 0.4 }); g.box(4.4, 0.14, 0.72, -1.35, F + 0.07, z); for (const x of [-3.56, 0.86]) g.box(0.03, 1.42, 0.7, x, F + 0.71, z, { seg: 0.4 }); shelf(g, r, -3.54, 0.84, z + 0.03, 1, [0.16, 0.5, 0.82, 1.12], 0.32, k); shelf(g, r, -3.54, 0.84, z - 0.03, -1, [0.16, 0.5, 0.82, 1.12], 0.32, 'box'); g.sign('headSnack', 1.5, 0.22, -1.35, F + 1.55, z, 0.25); }
-  // 강 쪽 벽 선반
-  g.at(-W + 0.18, 0, -0.4, Math.PI / 2, () => { shelf(g, r, -1.6, 1.6, 0, 1, [0.2, 0.55, 0.9, 1.25, 1.6], 0.3, 'pack'); g.use('paint', WHITE); g.box(3.3, 2.0, 0.03, 0, F + 1.0, 0, { seg: 0.5 }); });
-  // 계산대와 뒤쪽 선반
-  g.use('wood', rgb(0x9a7a58)); g.box(0.62, 0.95, 2.5, 2.55, F + 0.475, 0.75, { seg: 0.4 }); g.use('paint', rgb(0x2f3438)); g.box(0.7, 0.04, 2.6, 2.55, F + 0.97, 0.75, { seg: 0.4 });
-  g.use('paint', DARK); g.box(0.05, 0.3, 0.42, 2.62, F + 1.32, 0.5); g.box(0.2, 0.03, 0.24, 2.6, F + 1.0, 0.5); g.cyl(0.03, 0.03, 0.18, 2.63, F + 1.0, 0.5, 8); g.glow(GLOW.store, 0.6, rgb(0xa8d0ff), () => g.box(0.01, 0.25, 0.37, 2.65, F + 1.32, 0.5)); g.box(0.12, 0.16, 0.1, 2.45, F + 1.07, 0.9);
-  g.use('glass', [1, 1, 1]); g.box(0.4, 0.38, 0.55, 2.5, F + 1.18, 1.55); g.use('metal', GALV); g.box(0.42, 0.03, 0.57, 2.5, F + 1.38, 1.55); g.glow(GLOW.store, 1.3, rgb(0xffb35a), () => g.box(0.34, 0.015, 0.45, 2.5, F + 1.36, 1.55)); g.use('paint', rgb(0xb87a3a)); for (let i = 0; i < 7; i++) g.cyl(0.05, 0.03, 0.09, 2.38 + (i % 2) * 0.2, F + 1.0, 1.35 + i * 0.06, 8); // 온장고
-  g.at(W - 0.18, 0, 0.7, -Math.PI / 2, () => { shelf(g, r, -1.6, 1.6, 0, 1, [0.9, 1.2, 1.5, 1.8], 0.2, 'box'); g.use('wood', rgb(0x9a7a58)); g.box(3.3, 2.1, 0.03, 0, F + 1.05, 0, { seg: 0.5 }); });
-  // 강 쪽 벽 앞쪽: 전자레인지와 온수기, 벽 안내, 시계
-  g.at(-W + 0.18, 0, 1.95, Math.PI / 2, () => { g.use('wood', rgb(0x9a7a58)); g.box(1.35, 0.9, 0.5, 0, F + 0.45, 0.25, { seg: 0.3 }); g.use('paint', rgb(0xe4e2da)); g.box(1.4, 0.035, 0.54, 0, F + 0.92, 0.26, { seg: 0.3 }); for (const x of [-0.38, 0.14]) { g.use('paint', rgb(0x2a2c30)); g.box(0.46, 0.28, 0.36, x, F + 1.08, 0.22, { seg: 0.2 }); g.use('metal', rgb(0x0c0d10)); g.box(0.3, 0.2, 0.006, x - 0.05, F + 1.08, 0.403); g.glow(GLOW.store, 0.7, rgb(0x70ffb0), () => g.box(0.06, 0.02, 0.004, x + 0.16, F + 1.16, 0.403)); } g.use('inox', GALV); g.cyl(0.11, 0.11, 0.36, 0.54, F + 0.94, 0.24, 16); g.sign('p3', 0.36, 0.5, -0.36, F + 1.75, 0.012); g.sign('notice', 0.42, 0.29, 0.2, F + 1.75, 0.012); g.use('paint', rgb(0x202226)); g.at(0.62, F + 2.1, 0.02, 0, () => { g.cyl(0.14, 0.14, 0.03, 0, 0, 0, 24); g.use('paint', rgb(0xf0efe8)); g.cyl(0.125, 0.125, 0.004, 0, 0.03, 0, 24); g.use('paint', rgb(0x101010)); g.box(0.012, 0.004, 0.08, 0, 0.036, -0.035); g.box(0.09, 0.004, 0.008, 0.035, 0.036, 0); }, Math.PI / 2); });
-  g.at(3.25, F, 1.0, -Math.PI / 2 + 0.12, () => clerk(g)); // 계산대 뒤, 모니터와 온장고 사이
-  // 창가 바 테이블과 의자
-  g.use('wood', rgb(0xa88860)); g.box(3.4, 0.05, 0.42, -2.35, F + 1.0, D - 0.5, { seg: 0.4 }); for (let i = 0; i < 4; i++) { const x = -3.7 + i * 0.9; g.use('metal', DARK); g.cyl(0.19, 0.19, 0.02, x, F, D - 1.0, 14); g.cyl(0.022, 0.022, 0.7, x, F, D - 1.0, 8, {}, false); g.use('paint', rgb(0xb8482e)); g.cyl(0.17, 0.18, 0.06, x, F + 0.7, D - 1.0, 14); }
-  g.signCyl('cup2', 0.041, 0.053, 0.105, -3.1, F + 1.025, D - 0.5, 10, 1.4); g.signCyl('can4', 0.031, 0.031, 0.17, -2.2, F + 1.025, D - 0.45, 9);
-}
-
 function front(g: Geo, W: number, D: number) {
-  const w = W * 2, z = D - 0.15, xs = [-W + 0.2, -2.5, -0.75, 0.9, 2.55, W - 0.2];
-  g.use('metal', DARK); for (const x of xs) g.box(0.07, 2.75, 0.12, x, 1.55, z, { seg: 0.7 }, 'bt'); g.box(w, 0.1, 0.14, 0, 2.95, z, { seg: 0.9 }); g.box(w - 0.3, 0.12, 0.14, 0, F + 0.05, z, { seg: 0.9 });
-  g.use('glass', [1, 1, 1]); for (let i = 0; i < 5; i++) g.quad(v3(xs[i] + 0.03, F + 0.1, z), v3(xs[i + 1] - 0.03, F + 0.1, z), v3(xs[i + 1] - 0.03, 2.9, z), v3(xs[i] + 0.03, 2.9, z));
-  // 가운데 칸은 미닫이 자동문
-  g.use('metal', GALV); g.box(1.7, 0.16, 0.2, 0.08, 2.38, z); g.box(0.05, 2.1, 0.06, 0.08, F + 1.15, z + 0.03); for (const s of [-1, 1]) g.box(0.03, 0.6, 0.05, 0.08 + s * 0.1, F + 1.05, z + 0.06); g.sign('door', 0.36, 0.17, -0.33, F + 1.42, z + 0.015); g.use('metal', DARK); g.box(0.16, 0.07, 0.1, 0.08, 2.52, z + 0.08); g.use('floor', rgb(0x3a3c3e)); g.box(1.5, 0.015, 0.8, 0.08, 0.168, D + 0.02, { seg: 0.5 }, 'b');
-  // 유리에 붙인 포스터
-  g.sign('p0', 0.44, 0.62, -3.95, F + 1.75, z + 0.012); g.sign('p1', 0.4, 0.56, 1.28, F + 1.75, z + 0.012, 0, 0, 0.0); g.sign('p2', 0.4, 0.56, 3.95, F + 1.72, z + 0.012); g.sign('p3', 0.4, 0.56, 3.5, F + 1.78, z + 0.012);
+  const w = W * 2, z = D - 0.15, d = SHOP.door, xs = [-W + 0.2, -2.5, d.x0, d.x1, 2.55, W - 0.2], mid = (d.x0 + d.x1) / 2;
+  g.use('metal', DARK); for (const x of xs) g.box(0.07, 2.75, 0.12, x, 1.55, z, { seg: 0.7 }, 'bt'); g.box(w, 0.1, 0.14, 0, 2.95, z, { seg: 0.9 }); for (const [a, b] of [[-W + 0.15, d.x0], [d.x1, W - 0.15]]) g.box(b - a, 0.12, 0.14, (a + b) / 2, F + 0.05, z, { seg: 0.9 }); // 문이 지나는 자리에는 아래 틀이 없다
+  g.use('glass', [1, 1, 1]); for (let i = 0; i < 5; i++) { const y = i === 2 ? d.top + 0.2 : F + 0.1; g.quad(v3(xs[i] + 0.03, y, z), v3(xs[i + 1] - 0.03, y, z), v3(xs[i + 1] - 0.03, 2.9, z), v3(xs[i] + 0.03, 2.9, z)); }
+  // 자동문의 틀: 문짝(door.ts)은 안쪽 레일에 매달려 옆 유리 뒤로 들어간다
+  g.use('metal', GALV); g.box(d.x1 - d.x0, 0.18, 0.13, mid, d.top + 0.11, z, { seg: 0.5 }); g.box(d.x1 - d.x0 + 1.5, 0.18, 0.1, mid, d.top + 0.11, z - 0.112, { seg: 0.5 }); g.use('metal', DARK); g.box(0.16, 0.07, 0.1, mid, d.top + 0.24, z + 0.08); g.box(0.16, 0.06, 0.08, mid, d.top + 0.235, z - 0.13);
+  g.use('inox', GALV); g.box(d.x1 - d.x0, 0.006, 0.2, mid, F + 0.001, z - 0.04); g.use('floor', rgb(0x3a3c3e)); g.box(1.5, 0.015, 0.62, mid, 0.168, D + 0.18, { seg: 0.5 }, 'b');
+  // 문 앞 경사판
+  { const { z0, z1 } = SHOP.ramp, a = d.x0 - 0.1, b = d.x1 + 0.1; g.use('floor', rgb(0x6c7074)); g.quad(v3(a, 0.012, z1), v3(b, 0.012, z1), v3(b, 0.166, z0 - 0.02), v3(a, 0.166, z0 - 0.02), { seg: 0.4 }); g.use('metal', GALV); for (const [x, s] of [[a, -1], [b, 1]] as const) { const p = [v3(x, 0, z0 - 0.02), v3(x, 0, z1), v3(x, 0.02, z1), v3(x, 0.174, z0 - 0.02)]; if (s < 0) g.quad(p[0], p[1], p[2], p[3]); else g.quad(p[1], p[0], p[3], p[2]); } for (let i = 1; i < 9; i++) { const t = i / 9; g.at(0, 0.166 * (1 - t) + 0.013 * t, z0 - 0.02 + (z1 - z0 + 0.02) * t, 0, () => g.box(b - a - 0.06, 0.005, 0.012, mid, 0, 0), 0.21); } }
+  // 유리에 붙인 포스터. 안에서 보면 흰 뒷면이다
+  for (const [n, pw, ph, x, y] of [['p0', 0.44, 0.62, -3.95, 1.75], ['p1', 0.4, 0.56, 1.28, 1.75], ['p2', 0.4, 0.56, 3.95, 1.72], ['p3', 0.4, 0.56, 3.5, 1.78]] as const) { g.sign(n, pw, ph, x, F + y, z + 0.012); g.use('paint', rgb(0xcfcac0)); g.box(pw, ph, 0.002, x, F + y, z + 0.009, { seg: 0.3 }, 's'); }
   // 차양과 간판
   g.use('paint', rgb(0x35393d)); g.box(w + 0.3, 0.09, 1.5, 0, 3.115, D + 0.72, { seg: 0.5 }); g.use('paint', rgb(0x0f6f78)); g.box(w + 0.32, 0.2, 0.04, 0, 3.1, D + 1.48, { seg: 0.8 });
   for (const x of [-4.2, 4.2]) { g.use('metal', DARK); g.strut(v3(x, 4.0, D + 0.02), v3(x, 3.17, D + 1.25), 0.03, 0.03); }
@@ -118,10 +77,11 @@ function outside(g: Geo, W: number, D: number, h: number) {
   // 실외기: 강 쪽 벽과 바닥
   const unit = (x: number, y: number, z: number, ry: number) => g.at(x, y, z, ry, () => { g.use('paint', rgb(0xc4c6c2)); g.box(0.84, 0.62, 0.32, 0, 0.34, 0, { seg: 0.35 }); g.use('metal', DARK); g.cyl(0.26, 0.26, 0.012, -0.12, 0, 0, 20); g.at(-0.12, 0.34, 0.163, 0, () => { g.cyl(0.25, 0.25, 0.01, 0, 0, 0, 22); g.use('metal', rgb(0xb0b2b0)); for (const q of [0.08, 0.14, 0.2, 0.255]) g.tube(Array.from({ length: 21 }, (_, i) => v3(Math.cos((i / 20) * 6.283) * q, 0.014, Math.sin((i / 20) * 6.283) * q)), 0.004, 4); g.box(0.52, 0.006, 0.012, 0, 0.014, 0); g.box(0.012, 0.006, 0.52, 0, 0.014, 0); }, Math.PI / 2); g.use('metal', GALV); for (const s of [-0.3, 0.3]) g.box(0.05, 0.04, 0.36, s, 0.015, 0); });
   unit(-W - 0.42, 0.1, 0.6, -Math.PI / 2); unit(-W - 0.42, 0.1, -0.5, -Math.PI / 2); unit(-W - 0.35, 3.6, 0.2, -Math.PI / 2); g.use('metal', GALV); for (const z of [-0.1, 0.5]) { g.box(0.55, 0.04, 0.04, -W - 0.28, 3.58, z); g.strut(v3(-W, 3.25, z), v3(-W - 0.5, 3.56, z), 0.03, 0.03); } g.use('conc', rgb(0x8d8983)); g.box(0.5, 0.1, 2.2, -W - 0.42, 0.05, 0.05, { seg: 0.5 }, 'b');
-  g.use('paint', rgb(0xd2cfc4)); for (const [z, y] of [[0.75, 0.6], [-0.35, 0.6], [0.35, 4.0]]) g.tube([v3(-W - 0.3, y, z), v3(-W - 0.06, y + 0.1, z), v3(-W - 0.05, y + 0.5, z), v3(-W - 0.05, 4.9, z + 0.12)], 0.028, 7);
+  g.use('paint', rgb(0xd2cfc4)); // 배관은 창을 피해 벽 끝으로 돌린다
+  for (const [z, y, q] of [[0.75, 0.66, -2.12], [-0.35, 0.6, -2.2]]) g.tube([v3(-W - 0.3, y - 0.02, z), v3(-W - 0.07, y, z), v3(-W - 0.05, y, z - 0.12), v3(-W - 0.05, y, q + 0.1), v3(-W - 0.05, y + 0.1, q), v3(-W - 0.05, 4.9, q)], 0.026, 7); g.tube([v3(-W - 0.3, 4.0, 0.35), v3(-W - 0.06, 4.1, 0.35), v3(-W - 0.05, 4.5, 0.35), v3(-W - 0.05, 4.9, 0.47)], 0.028, 7);
   // 홈통, 가스관, 전기함, 케이블
   g.use('paint', rgb(0x8f9396)); for (const [x, z] of [[-W - 0.07, D - 0.18], [W + 0.07, -D + 0.3]]) { g.cyl(0.05, 0.05, h - 0.3, x, 0.2, z, 10, { seg: 0.9 }, false); g.use('metal', DARK); for (const y of [1, 2.6, 4.2, 5.6]) g.box(0.13, 0.03, 0.13, x, y, z); g.use('paint', rgb(0x8f9396)); }
-  g.use('paint', rgb(0xc9a63a)); g.tube([v3(-W - 0.05, 0.3, -1.9), v3(-W - 0.05, 2.9, -1.9), v3(-W - 0.05, 2.9, -3.2)], 0.02, 6); g.use('paint', rgb(0xa9aca8)); g.box(0.2, 0.7, 0.5, -W - 0.1, 1.5, -2.6); g.box(0.16, 0.34, 0.26, -W - 0.08, 1.5, 1.7); g.use('metal', DARK); g.tube([v3(-W - 0.04, 1.85, -2.6), v3(-W - 0.04, 5.8, -2.55), v3(-W - 0.02, 5.85, 1.2), v3(-W + 0.4, 6.1, 2.0)], 0.014, 5);
+  g.use('paint', rgb(0xc9a63a)); g.tube([v3(-W - 0.05, 0.3, -3.1), v3(-W - 0.05, 2.9, -3.1), v3(-W - 0.05, 2.9, -3.3)], 0.02, 6); g.use('paint', rgb(0xa9aca8)); g.box(0.2, 0.7, 0.5, -W - 0.1, 1.5, -2.6); g.box(0.16, 0.34, 0.26, -W - 0.08, 0.5, 2.6); g.use('metal', DARK); g.tube([v3(-W - 0.04, 1.85, -2.6), v3(-W - 0.04, 5.8, -2.55), v3(-W - 0.02, 5.85, 1.2), v3(-W + 0.4, 6.1, 2.0)], 0.014, 5);
   // 지붕: 배기통, 안테나, 물탱크
   g.use('metal', GALV); g.cyl(0.14, 0.14, 0.8, -2.6, h - 0.1, -1.2, 12); g.cyl(0.21, 0.21, 0.16, -2.6, h + 0.7, -1.2, 12); g.at(1.8, h + 0.55, 0.6, 0.9, () => g.cyl(0.02, 0.36, 0.13, 0, 0, 0, 18, {}, false), 1.0); g.cyl(0.025, 0.025, 0.6, 1.8, h - 0.1, 0.55, 6); g.use('paint', rgb(0x7f9aa8)); g.cyl(0.55, 0.55, 0.9, -0.6, h - 0.1, -2.0, 18); g.cyl(0.55, 0.1, 0.18, -0.6, h + 0.8, -2.0, 18);
 }

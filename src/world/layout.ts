@@ -51,6 +51,28 @@ export const SHORE = {
 
 export const STORE = { x: -45, z: 8.2, w: 8.8, d: 7.0, h: 6.2, rot: Math.PI / 2 - 0.22 } as const; // 실제 위치와 다르다. 구도를 위해 옮겼다.
 
+/**
+ * 매장 안 배치. 편의점 로컬 좌표(+Z 정면, -X 강 쪽). 형태(shop.ts), 충돌(colliders.ts), 자동문(door.ts), 창 밖 가려내기(portal.ts)가 함께 쓴다.
+ * floor는 매장 바닥 높이, in*은 벽 안쪽 면.
+ */
+export const SHOP = {
+  floor: 0.18, x0: -4.24, x1: 4.24, z0: -3.34, z1: 3.35, ceil: 2.97,
+  river: { z0: -1.95, z1: 3.05, y0: 0.86, y1: 2.8 }, // 강 쪽 벽의 넓은 창
+  door: { x0: -0.75, x1: 0.9, z: 3.35, leafZ: 3.265, slide: 0.76, top: 2.3 },
+  rows: { z: [-1.2, 0.6], x0: -2.35, x1: 0.86, d: 0.72, h: 1.42 },
+  fridge: { x0: -4.15, x1: -0.05, z: -2.52 }, ramen: { x0: 0.18, x1: 3.32, z: -2.96 },
+  counter: { x0: 2.2, x1: 2.9, z0: -0.55, z1: 2.05 }, gateZ: 2.0, clerk: [3.25, 1.0],
+  micro: { x: 3.7, z0: -2.3, z1: -0.9 }, low: { x: -3.92, z0: -1.9, z1: -0.6 },
+  bar: { z0: 2.79, x0: -4.05, x1: -1.0 }, riverBar: { x: -3.8, z0: -0.35, z1: 2.35 },
+  stools: [[-2.95, 2.5], [-2.15, 2.5], [-1.4, 2.5], [-3.4, 0.1], [-3.4, 0.95], [-3.4, 1.8]] as [number, number][],
+  ramp: { z0: 4.05, z1: 4.75 }, // 문 앞 경사판
+} as const;
+/** 현장 좌표 → 편의점 로컬 */
+export const toStore = (x: number, z: number): [number, number] => { const c = Math.cos(STORE.rot), s = Math.sin(STORE.rot), a = x - STORE.x, b = z - STORE.z; return [a * c - b * s, a * s + b * c]; };
+export const fromStore = (x: number, z: number): [number, number] => { const c = Math.cos(STORE.rot), s = Math.sin(STORE.rot); return [STORE.x + x * c + z * s, STORE.z - x * s + z * c]; };
+/** 벽 안쪽에 있는지. m만큼 넓혀서 볼 수 있다 */
+export const inShop = (x: number, z: number, m = 0) => { const [a, b] = toStore(x, z); return a > SHOP.x0 - m && a < SHOP.x1 + m && b > SHOP.z0 - m && b < SHOP.z1 + m; };
+
 /** 고정 시점. 위치와 시선은 현장 좌표. fov는 세로 화각(16:9 기준 약 25mm). */
 export interface View { name: string; pos: [number, number, number]; look: [number, number, number]; fov: number }
 const mainDir = (40 * Math.PI) / 180; // 방위각 250도
@@ -66,4 +88,8 @@ export const VIEWS: Record<number, View> = {
   9: { name: '나들목 가는 길', pos: [-15.2, EYE, -10.6], look: [-25.4, 2.4, -44], fov: 43.5 },
   10: { name: '달 마당', pos: [11.2, EYE, -1.6], look: [25, 2.1, -11.4], fov: 43.5 },
   11: { name: '밤 산책로', pos: [36, EYE, 14.6], look: [-60, 3.6, 13.2], fov: 43.5 },
+  12: { name: '매장 안에서 본 강', ...inView([-1.75, 1.72], [-7.2, 2.62, -2.9]), fov: 56 },
+  13: { name: '매장 통로', ...inView([1.6, 1.95], [-0.7, 1.5, -2.5]), fov: 56 },
 };
+/** 편의점 로컬로 적은 시점 */
+function inView(at: [number, number], look: [number, number, number]): Pick<View, 'pos' | 'look'> { const [x, z] = fromStore(at[0], at[1]), [a, b] = fromStore(look[0], look[2]); return { pos: [x, EYE + SHOP.floor, z], look: [a, look[1], b] }; }

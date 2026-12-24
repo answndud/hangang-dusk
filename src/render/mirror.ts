@@ -1,5 +1,6 @@
 /** 수평면 하나에 대한 거울상. 화면보다 넓게 그려 두어 물결로 흔들린 반사가 가장자리에서 끊기지 않게 한다. */
 import * as THREE from 'three';
+import { portal } from './portal';
 import { U } from './uniforms';
 
 const GX = 14, GY = 14, V = new THREE.Vector3(), D = new THREE.Vector3(), O = new THREE.Vector3(), UP = new THREE.Vector3(), FW = new THREE.Vector3(), Q4 = new THREE.Vector4(), CL = new THREE.Vector4(), EYE0 = new THREE.Vector3(), N = new THREE.Vector3(), PL = new THREE.Plane(), CC = new THREE.Color();
@@ -21,7 +22,7 @@ export class Mirror {
     let x0 = 9, x1 = -9, y1 = -9; const vp = this.uniforms.uMirrorVP.value; O.setFromMatrixPosition(cam.matrixWorld);
     for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) {
       D.set((i / GX) * 2 - 1, (j / GY) * 2 - 1, 0.5).unproject(cam).sub(O).normalize(); if (D.y > -1e-4) continue;
-      const t = Math.min((this.y - O.y) / D.y, 4000); V.copy(O).addScaledVector(D, t); N.copy(V).applyMatrix4(U.uSiteInv.value); if (!this.on(N.x, N.z)) continue;
+      const t = Math.min((this.y - O.y) / D.y, 4000); V.copy(O).addScaledVector(D, t); N.copy(V).applyMatrix4(U.uSiteInv.value); if (!this.on(N.x, N.z) || (portal.inside && !portal.ray(EYE0.copy(O).applyMatrix4(U.uSiteInv.value), N.sub(EYE0).normalize()))) continue;
       V.applyMatrix4(vp); x0 = Math.min(x0, V.x); x1 = Math.max(x1, V.x); y1 = Math.max(y1, V.y);
     }
     if (x1 < x0) return false;
@@ -38,7 +39,7 @@ export class Mirror {
     const P = c.projectionMatrix.copy(cam.projectionMatrix), k = Mirror.OVERSCAN; P.elements[0] /= k; P.elements[5] /= k;
     const focal = P.elements[5] * this.rt.height * 0.5;
     this.uniforms.uMirrorVP.value.multiplyMatrices(P, c.matrixWorldInverse); this.uniforms.uMirrorSize.value.set(this.rt.width, this.rt.height, focal);
-    if (!this.region(cam)) return false;
+    portal.aim(U.uCam.value, null, 0.4); if (!this.region(cam)) return false;
     // 거울면 아래를 잘라내는 비스듬한 가까운 면
     PL.normal.set(0, 1, 0); PL.constant = -(this.y + 0.003); PL.applyMatrix4(c.matrixWorldInverse); const cl = CL.set(PL.normal.x, PL.normal.y, PL.normal.z, PL.constant), e = P.elements;
     const q = Q4.set((Math.sign(cl.x) + e[8]) / e[0], (Math.sign(cl.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cl.multiplyScalar(2 / cl.dot(q));

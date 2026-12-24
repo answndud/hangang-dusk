@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { Part } from '../world/geo';
+import { SHELL, portal } from './portal';
 
 const CELL = 24;
 /** 조각이 눈에 띄는 정도(m). 짧은 쪽을 더 무겁게 보되, 전선처럼 가늘고 긴 것은 길이도 쳐 준다. */
@@ -41,12 +42,14 @@ const upto = (s: Float32Array, min: number) => { let a = 0, b = s.length; while 
 /** 이번 그림을 그리는 눈: 위치와 절두체, 1m 앞의 1m가 몇 픽셀인지, 몇 픽셀보다 작으면 빼는지 */
 export class Eye {
   readonly pos = new THREE.Vector3(); readonly frustum = new THREE.Frustum(); focal = 1000; cut = 1.2; private m = new THREE.Matrix4();
-  set(cam: THREE.PerspectiveCamera, height: number, cut: number, siteInv: THREE.Matrix4, site: THREE.Matrix4) {
+  set(cam: THREE.PerspectiveCamera, height: number, cut: number, siteInv: THREE.Matrix4, site: THREE.Matrix4, flip: number | null = null) {
     this.pos.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(siteInv); this.focal = Math.abs(cam.projectionMatrix.elements[5]) * height * 0.5; this.cut = cut;
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(site));
     // 거울 카메라의 비스듬한 가까운 면은 먼 면을 망가뜨린다. 먼 면은 쓰지 않는다.
-    this.frustum.planes[4].set(this.frustum.planes[4].normal.set(0, 0, 0), 1); return this;
+    this.frustum.planes[4].set(this.frustum.planes[4].normal.set(0, 0, 0), 1); portal.aim(this.pos, flip, flip === null ? 0 : 0.5); return this;
   }
+  /** 화면 안에 있고, 매장 안에서라면 창 너머로 보이는 상자인지 */
+  sees(b: THREE.Box3) { return this.frustum.intersectsBox(b) && (!portal.inside || b.intersectsBox(SHELL) || portal.through(b)); }
   minSize(dist: number) { return (this.cut * Math.max(dist, 0.01)) / this.focal; }
 }
 const B = new THREE.Box3();
@@ -58,7 +61,7 @@ export class Chunked extends THREE.Mesh {
   look(eye: Eye) {
     let n = 0;
     for (const c of this.cells) {
-      B.min.copy(c.box.min).add(this.position); B.max.copy(c.box.max).add(this.position); if (!eye.frustum.intersectsBox(B)) continue;
+      B.min.copy(c.box.min).add(this.position); B.max.copy(c.box.max).add(this.position); if (!eye.sees(B)) continue;
       const k = upto(c.size, eye.minSize(B.distanceToPoint(eye.pos))); if (!k) continue;
       this._multiDrawStarts[n] = c.start * this.bytes; this._multiDrawCounts[n++] = c.end[k - 1] - c.start;
     }

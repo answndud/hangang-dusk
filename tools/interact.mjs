@@ -21,6 +21,15 @@ await Promise.all([
     const p = await open('?view=1&time=15&quality=low', 320, 180), a = await st(p); await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); const b = await st(p); ok('W로 앞으로 걷는다', Math.hypot(b.x - a.x, b.z - a.z) > 0.2, `${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)}m`);
 await p.close(); const r = await open('?view=6&time=15&quality=low', 320, 180), z0 = (await st(r)).z; await r.keyboard.down('ShiftLeft'); await r.keyboard.down('KeyW'); await r.waitForTimeout(5000); const c = await st(r); await r.keyboard.up('KeyW'); ok('난간에 막힌다', c.z > z0 && c.z < 18.5, `z ${z0}→${c.z.toFixed(2)}, 난간 18.8`); ok('시각을 지정하면 저녁이 멈춰 있다', c.minutes === 15); await r.close();
   })(),
+  (async () => { // 편의점에 들어갔다 나온다
+    const r = Math.PI / 2 - 0.22, at = (x, z) => [-45 + x * Math.cos(r) + z * Math.sin(r), 8.2 - x * Math.sin(r) + z * Math.cos(r)], [x, z] = at(0.08, 7.2), [a, b] = at(0.08, 0), p = await open(`?cam=${x},1.65,${z},${a},1.65,${b},50&time=15&quality=low`, 320, 180), log = [];
+    const go = async (key, done, max = 40) => { await p.keyboard.down(key); for (let i = 0; i < max; i++) { await p.waitForTimeout(250); const s = await st(p); log.push(s); if (done(s)) break; } await p.keyboard.up(key); await p.waitForTimeout(300); return st(p); };
+    const s0 = await st(p); ok('멀리 있으면 자동문이 닫혀 있다', s0.door === 0 && !s0.inside); await go('KeyW', (s) => s.door > 0.02 || s.inside); const s1 = log[log.length - 1]; ok('다가가면 문이 열리기 시작한다', s1.door > 0 && !s1.inside, `열림 ${s1.door.toFixed(2)}`);
+    const s2 = await go('KeyW', (s) => s.inside && Math.abs(s.y - 1.83) < 0.01); ok('매장 안으로 들어간다', s2.inside); ok('바닥이 높아진 만큼 눈높이도 오른다', Math.abs(s2.y - 1.83) < 0.02, `눈높이 ${s0.y.toFixed(2)}→${s2.y.toFixed(2)}`);
+    await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); await p.waitForTimeout(3500); const s3 = await st(p); ok('안에서도 문에서 멀어지면 닫힌다', s3.door === 0 && s3.inside, `열림 ${s3.door.toFixed(2)}`);
+    const s4 = await go('KeyS', (s) => !s.inside && s.y < 1.66, 60); ok('다시 밖으로 나온다', !s4.inside && Math.abs(s4.y - 1.65) < 0.02, `눈높이 ${s4.y.toFixed(2)}`); await p.keyboard.down('KeyS'); await p.waitForTimeout(1500); await p.keyboard.up('KeyS'); await p.waitForTimeout(3000); ok('나온 뒤에 문이 닫힌다', (await st(p)).door === 0);
+    let jump = 0; for (let i = 1; i < log.length; i++) jump = Math.max(jump, Math.abs(log[i].y - log[i - 1].y)); ok('눈높이가 갑자기 튀지 않는다', jump < 0.17, `0.25초에 가장 크게 ${(jump * 100).toFixed(1)}cm`); await p.close();
+  })(),
   (async () => { // 화질 세 단계가 모두 그려지는지
     const p = await open('?view=5&time=30&quality=low', 320, 180); for (const q of ['medium', 'high', 'low']) { await p.evaluate((v) => document.querySelector(`#quality [data-q=${v}]`).click(), q); await p.waitForTimeout(2500); const s = await st(p); ok(`화질 ${q}`, s.quality === q); } await p.close();
   })(),
