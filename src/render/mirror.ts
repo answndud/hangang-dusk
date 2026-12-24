@@ -11,6 +11,7 @@ export class Mirror {
     this.rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, samples });
     this.uniforms = { tMirror: { value: this.rt.texture }, uMirrorVP: { value: new THREE.Matrix4() }, uMirrorSize: { value: new THREE.Vector3() } };
   }
+  configure(scale: number, samples: number) { this.scale = scale; if (this.rt.samples !== samples) { this.rt.samples = samples; this.rt.dispose(); } }
   setSize(w: number, h: number) { this.rt.setSize(Math.max(8, Math.round(w * this.scale)), Math.max(8, Math.round(h * this.scale))); }
   render(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, hide: THREE.Object3D[]) {
     const c = this.cam, up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), fw = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);

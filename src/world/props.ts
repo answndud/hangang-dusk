@@ -1,0 +1,72 @@
+/** 산책로 시설: 난간, 가로등, 벤치, 구명환, CCTV, 안내판, 따릉이 대여소, 호안. 현장 좌표. */
+import { rng } from '../core/rng';
+import { GLOW, Geo, rgb, v3, type Light } from './geo';
+import { SHORE, WATER_Y } from './layout';
+
+const DARK = rgb(0x33363c), GALV = rgb(0x8d9196);
+export const LAMPS: [number, number][] = [[-36, 18.3], [-62, 18.3], [-86, 18.3], [8, 18.3], [32, 18.3], [-24, -9], [-58, -12]];
+export const BENCHES: [number, number, number][] = [[-23.5, 12.6, 0], [-53, 12.6, 0], [6, 12.4, 0], [-10, -8.5, 2.6]];
+export const RACK = { x: -34, z: -6.5, n: 8 } as const;
+export const PARK_SIGN: [number, number, number] = [-21, -4.5, 1.05];
+export const CCTV: [number, number] = [-41.8, 18.25];
+
+export function props(g: Geo, lights: Light[]) {
+  // 난간: 기둥, 가로대 셋, 받침판과 볼트
+  g.use('metal', rgb(0x3a3d42));
+  for (let x = -112; x <= 60; x += 2) { const near = x > -50 && x < 12; g.cyl(0.036, 0.036, 1.13, x, 0, SHORE.railZ, near ? 12 : 8, {}, false); if (near) { g.box(0.16, 0.012, 0.16, x, 0.006, SHORE.railZ, {}, 'b'); g.cyl(0.045, 0.045, 0.05, x, 0.012, SHORE.railZ, 12, {}, false); for (const a of [-0.055, 0.055]) for (const b of [-0.055, 0.055]) g.cyl(0.01, 0.01, 0.018, x + a, 0.012, SHORE.railZ + b, 6); g.cyl(0.036, 0.014, 0.02, x, 1.13, SHORE.railZ, 12); } }
+  for (const y of [0.42, 0.76, 1.1]) for (let x = -112; x < 60; x += 6) g.tube([v3(x, y, SHORE.railZ), v3(x + 6, y, SHORE.railZ)], y > 1 ? 0.034 : 0.02, 9);
+  g.sign('rail', 0.62, 0.18, -15, 0.93, SHORE.railZ - 0.045, 0, 0, Math.PI); g.sign('rail', 0.62, 0.18, -57, 0.93, SHORE.railZ - 0.045, 0, 0, Math.PI);
+  for (const [x, z] of LAMPS) {
+    g.use('metal', DARK); g.cyl(0.085, 0.055, 5, x, 0, z, 14, { seg: 1 }, false); g.cyl(0.13, 0.12, 0.5, x, 0, z, 14); g.box(0.36, 0.03, 0.36, x, 0.015, z, {}, 'b'); g.box(0.09, 0.22, 0.012, x, 0.32, z - 0.122);
+    g.tube([v3(x, 5, z), v3(x, 5.15, z - 0.05), v3(x, 5.22, z - 0.35), v3(x, 5.24, z - 0.75)], 0.035, 9); g.box(0.24, 0.05, 0.55, x, 5.24, z - 0.95); g.box(0.16, 0.03, 0.4, x, 5.28, z - 0.95);
+    g.glow(GLOW.park, 8, rgb(0xffe2b0), () => g.box(0.18, 0.02, 0.42, x, 5.21, z - 0.95, {}, 't'));
+    lights.push({ basis: 'park', pos: v3(x, 5.15, z - 0.95), dir: v3(0, -1, 0), power: 7, n: 1.3, range: 30 });
+  }
+  for (const [x, z, ry] of BENCHES) g.at(x, 0, z, ry, () => { for (let i = 0; i < 4; i++) { g.use('wood', rgb([0x94694a, 0x865d40, 0x9a7050, 0x8a6245][i])); g.box(1.8, 0.04, 0.1, 0, 0.44, -0.18 + i * 0.118, { seg: 0.35 }); } for (let i = 0; i < 3; i++) { g.use('wood', rgb([0x94694a, 0x865d40, 0x9a7050][i])); g.at(0, 0.58 + i * 0.125, -0.26 - i * 0.03, 0, () => g.box(1.8, 0.1, 0.03, 0, 0, 0, { seg: 0.35 }), -0.22); } g.use('metal', DARK); for (const s of [-0.7, 0.7]) { g.strut(v3(s, 0, 0.18), v3(s, 0.42, 0.14), 0.05, 0.05); g.strut(v3(s, 0, -0.26), v3(s, 0.42, -0.2), 0.05, 0.05); g.strut(v3(s, 0.4, -0.22), v3(s, 0.93, -0.36), 0.05, 0.04); g.box(0.05, 0.035, 0.44, s, 0.405, -0.01); g.box(0.05, 0.03, 0.42, s, 0.64, 0.0); g.box(0.05, 0.22, 0.03, s, 0.53, 0.19); } });
+  lifebuoy(g, -30.5, 18.35); lifebuoy(g, -70, 18.35); cctv(g); parkSign(g); bikes(g); revetment(g);
+}
+
+function lifebuoy(g: Geo, x: number, z: number) {
+  g.at(x, 0, z, Math.PI, () => {
+    g.use('metal', GALV); g.box(0.08, 1.9, 0.08, 0, 0.95, 0.02, { seg: 0.6 }); g.use('paint', rgb(0xc4402a)); g.box(0.86, 0.9, 0.05, 0, 1.42, 0.05, { seg: 0.4 }); for (const s of [-1, 1]) g.box(0.04, 0.9, 0.2, s * 0.43, 1.42, 0.17); g.box(0.9, 0.04, 0.24, 0, 1.89, 0.16); g.box(0.86, 0.04, 0.2, 0, 0.98, 0.17);
+    const R = 0.25, q = 0.055; for (let k = 0; k < 8; k++) { g.use('paint', k % 2 ? rgb(0xe8e6de) : rgb(0xd8481e)); g.tube(Array.from({ length: 5 }, (_, i) => { const a = ((k + i / 4) / 8) * 6.2832; return v3(Math.cos(a) * R, 1.34 + Math.sin(a) * R, 0.16); }), q, 10); }
+    g.use('paint', rgb(0xd8c46a)); g.tube(Array.from({ length: 30 }, (_, i) => { const a = (i / 29) * 25; return v3(0.05 + Math.cos(a) * 0.08, 1.12 + Math.sin(a) * 0.06, 0.2 + i * 0.001); }), 0.006, 4); g.sign('life', 0.5, 0.31, 0, 2.08, 0.1); g.use('metal', GALV); g.box(0.52, 0.33, 0.015, 0, 2.08, 0.09);
+  });
+}
+function cctv(g: Geo) {
+  const [x, z] = CCTV; g.at(x, 0, z, Math.PI, () => {
+    g.use('metal', GALV); g.cyl(0.075, 0.055, 4.6, 0, 0, 0, 12, { seg: 1 }); g.box(0.28, 0.42, 0.18, 0, 1.6, 0.13); g.tube([v3(0, 4.4, 0), v3(0.35, 4.5, 0), v3(0.95, 4.5, 0)], 0.028, 8); g.use('paint', rgb(0xd4d6d6)); g.at(0.9, 4.36, 0.05, 0.4, () => { g.box(0.11, 0.1, 0.34, 0, 0, 0); g.box(0.14, 0.015, 0.4, 0, 0.06, 0.02); }, 0.35); g.cyl(0.09, 0.09, 0.05, 0.5, 4.38, 0, 14); g.use('paint', rgb(0x101114)); g.cyl(0.03, 0.08, 0.08, 0.5, 4.3, 0, 14); g.sign('cctv', 0.42, 0.3, 0, 2.3, 0.075);
+    g.glow(GLOW.always, 3, rgb(0xff2010), () => g.box(0.02, 0.02, 0.01, 0.98, 4.33, 0.22));
+  });
+}
+function parkSign(g: Geo) {
+  const [x, z, ry] = PARK_SIGN; g.at(x, 0, z, ry, () => { g.use('metal', rgb(0x3f4a46)); for (const s of [-0.9, 0.9]) g.box(0.1, 2.3, 0.1, s, 1.15, 0, { seg: 0.6 }); g.box(1.8, 1.24, 0.07, 0, 1.52, 0, { seg: 0.5 }); g.box(2.1, 0.06, 0.3, 0, 2.33, 0.03); g.sign('park', 1.72, 1.13, 0, 1.52, 0.04); g.sign('notice', 0.62, 0.43, -0.45, 0.62, 0.04); g.box(0.66, 0.47, 0.02, -0.45, 0.62, 0.025); });
+}
+
+/** 공공자전거: 흰 차체에 초록 흙받기, 앞바구니 */
+function bike(g: Geo) {
+  const wheel = (z: number) => { g.use('paint', rgb(0x151517)); const c = (R: number, n: number) => Array.from({ length: n + 1 }, (_, i) => v3(0, 0.33 + Math.sin((i / n) * 6.2832) * R, z + Math.cos((i / n) * 6.2832) * R)); g.tube(c(0.31, 24), 0.021, 6); g.use('inox', GALV); g.tube(c(0.285, 24), 0.008, 4); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832; g.strut(v3(0.012 * (i % 2 ? 1 : -1), 0.33, z), v3(0, 0.33 + Math.sin(a) * 0.28, z + Math.cos(a) * 0.28), 0.003, 0.003); } g.at(0, 0.33, z, 0, () => g.cyl(0.028, 0.028, 0.1, 0, -0.05, 0, 8), 0, Math.PI / 2); };
+  wheel(-0.52); wheel(0.52); const T = (p: number[][], r: number, c = rgb(0xdcdfda)) => { g.use('paint', c); g.tube(p.map(([y, z, x = 0]) => v3(x, y, z)), r, 8); };
+  T([[0.3, -0.1], [0.36, 0.1], [0.55, 0.3], [0.86, 0.38]], 0.032); T([[0.3, -0.1], [0.78, -0.24]], 0.024); T([[0.3, -0.1], [0.33, -0.52]], 0.014); T([[0.6, -0.19], [0.33, -0.52]], 0.012); T([[0.86, 0.38], [0.6, 0.45], [0.33, 0.52]], 0.02); T([[0.8, 0.37], [1.06, 0.31]], 0.016, GALV); T([[1.06, 0.31], [1.08, 0.24, 0.16], [1.06, 0.1, 0.27]], 0.012, DARK); T([[1.06, 0.31], [1.08, 0.24, -0.16], [1.06, 0.1, -0.27]], 0.012, DARK); T([[0.78, -0.24], [0.92, -0.28]], 0.014, GALV);
+  g.use('paint', rgb(0x18181a)); g.box(0.15, 0.05, 0.12, 0, 0.94, -0.34); g.box(0.07, 0.045, 0.16, 0, 0.945, -0.21); const G = rgb(0x2f9a55);
+  for (const [z, a0, a1] of [[-0.52, 0.5, 3.0], [0.52, 0.3, 2.3]]) { g.use('paint', G); g.grid(2, 12, (u, v) => { const a = a0 + (a1 - a0) * v, x = (u - 0.5) * 0.08; return [v3(x, 0.33 + Math.sin(a) * 0.35, z + Math.cos(a) * 0.35), v3(0, Math.sin(a), Math.cos(a)), 0, 0]; }, { col: G }); g.grid(2, 12, (u, v) => { const a = a1 - (a1 - a0) * v, x = (u - 0.5) * 0.08; return [v3(x, 0.33 + Math.sin(a) * 0.348, z + Math.cos(a) * 0.348), v3(0, -Math.sin(a), -Math.cos(a)), 0, 0]; }, { col: G }); }
+  g.use('paint', G); g.box(0.03, 0.12, 0.4, 0.05, 0.34, -0.3); g.use('metal', DARK); g.at(0, 0.3, -0.1, 0, () => g.cyl(0.075, 0.075, 0.012, 0, 0.045, 0, 14), 0, Math.PI / 2); g.strut(v3(0.07, 0.3, -0.1), v3(0.08, 0.17, -0.03), 0.015, 0.02); g.strut(v3(-0.06, 0.3, -0.1), v3(-0.07, 0.43, -0.17), 0.015, 0.02); g.box(0.09, 0.02, 0.06, 0.12, 0.165, -0.03); g.box(0.09, 0.02, 0.06, -0.11, 0.435, -0.17);
+  // 앞바구니
+  g.use('metal', rgb(0x55595d)); for (const y of [0.72, 0.8, 0.88, 0.94]) g.tube([v3(-0.15, y, 0.42), v3(0.15, y, 0.42), v3(0.16, y, 0.66), v3(-0.16, y, 0.66), v3(-0.15, y, 0.42)], 0.0045, 4); for (let i = 0; i < 6; i++) { const x = -0.15 + i * 0.06; g.box(0.005, 0.23, 0.005, x, 0.83, 0.66); g.box(0.005, 0.23, 0.005, x, 0.83, 0.42); } for (let i = 1; i < 4; i++) for (const s of [-0.155, 0.155]) g.box(0.005, 0.23, 0.005, s, 0.83, 0.42 + i * 0.06); g.box(0.3, 0.008, 0.24, 0, 0.715, 0.54); g.use('paint', rgb(0xe8eae6)); g.box(0.12, 0.1, 0.05, 0, 0.98, 0.4); g.glow(GLOW.always, 0.5, rgb(0x9adfff), () => g.box(0.07, 0.045, 0.005, 0, 0.99, 0.372));
+}
+function bikes(g: Geo) {
+  g.at(RACK.x, 0, RACK.z, 0.32, () => {
+    const L = RACK.n * 0.62; g.use('paint', rgb(0xc9ccc8)); g.box(L + 0.5, 0.05, 0.3, 0, 0.025, 0.78, { seg: 0.6 }, 'b');
+    for (let i = 0; i < RACK.n; i++) { const x = -L / 2 + (i + 0.5) * 0.62; g.use('paint', rgb(0x2f9a55)); g.box(0.09, 0.72, 0.13, x, 0.38, 0.86, { seg: 0.4 }); g.use('paint', rgb(0xdfe2de)); g.box(0.1, 0.16, 0.14, x, 0.8, 0.86); g.glow(GLOW.always, 2.2, i === 5 ? rgb(0x5a90ff) : rgb(0x50ff80), () => g.box(0.03, 0.03, 0.01, x, 0.82, 0.785)); if (i !== 2 && i !== 5) g.at(x, 0, 0.12, (i % 3 - 1) * 0.05, () => bike(g), 0, 0.05); }
+    g.use('metal', GALV); g.box(0.08, 2.3, 0.08, L / 2 + 0.6, 1.15, 0.8, { seg: 0.6 }); g.at(L / 2 + 0.6, 1.72, 0.8, Math.PI, () => { g.box(0.68, 1.16, 0.06, 0, 0, 0); g.sign('bike', 0.64, 1.11, 0, 0, 0.034); g.sign('bike', 0.64, 1.11, 0, 0, -0.034, 0, 0, Math.PI); });
+  });
+}
+function revetment(g: Geo) {
+  // 호안: 비탈에 쌓은 돌
+  g.use('conc', rgb(0x8d8983)); g.box(190, 0.3, 0.5, -30, -0.13, SHORE.edgeZ - 0.05, { seg: 1.5 }, 'b'); const r = rng(11);
+  g.use('rock', rgb(0x4b4742)); g.quad(v3(-125, WATER_Y - 0.8, SHORE.toeZ + 1.6), v3(65, WATER_Y - 0.8, SHORE.toeZ + 1.6), v3(65, -0.25, SHORE.edgeZ + 0.1), v3(-125, -0.25, SHORE.edgeZ + 0.1), { seg: 1.5 });
+  for (let i = 0; i < 2100; i++) {
+    const x = -120 + r() * 180, t = r(), s = 0.3 + r() ** 2 * 0.75, y = -0.36 - t * (-WATER_Y + 0.4), z = SHORE.edgeZ + 0.3 + t * (SHORE.toeZ + 1 - SHORE.edgeZ), k = 0.6 + r() * 0.6, j = () => 0.5 * s * (0.55 + r() * 0.55), c = rgb([0x77726b, 0x6b6a6a, 0x7d7468][i % 3]).map((v) => v * k) as [number, number, number];
+    g.at(x, y, z, r() * 6.3, () => g.hexa([v3(-j(), -j(), -j()), v3(j(), -j(), -j()), v3(j(), -j(), j()), v3(-j(), -j(), j()), v3(-j() * 0.8, j() * 0.75, -j() * 0.8), v3(j() * 0.8, j() * 0.75, -j() * 0.8), v3(j() * 0.8, j() * 0.75, j() * 0.8), v3(-j() * 0.8, j() * 0.75, j() * 0.8)], { col: c }, 'b'), (r() - 0.5) * 0.9, (r() - 0.5) * 0.9);
+  }
+}

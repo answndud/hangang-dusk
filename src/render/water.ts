@@ -31,7 +31,7 @@ export function createWater(mirror: Mirror, waves: THREE.Texture, taps: number):
       float nv=max(dot(N,V),0.); nv=sqrt(nv*nv+var*1.6); float F=.02+.98*fres(nv);
       vec3 E=uBase[0]*.35+uBase[1]*.4+uBase[2]*.35;
       vec3 body=E*vec3(.020,.028,.034);
-      vec3 c=body*(1.-F)+refl*F*vec3(.66,.79,.98);
+      vec3 c=body*(1.-F)+refl*F*vec3(.60,.80,1.0);
       gl_FragColor=vec4(haze(c,ds),ds);
     }`,
   }));

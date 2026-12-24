@@ -3,8 +3,9 @@
  * 재질 이름별로 정점을 모으고, uv는 미터 단위다.
  */
 import * as THREE from 'three';
+import { signUv } from './signs';
 
-export type MatKey = 'steel' | 'conc' | 'floor' | 'paint' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'sign' | 'glass' | 'glow';
+export type MatKey = 'steel' | 'conc' | 'floor' | 'paint' | 'metal' | 'inox' | 'wood' | 'rock' | 'bark' | 'leaf' | 'cloth' | 'sign' | 'glass' | 'glow';
 /** 켜지는 시점이 같은 발광체 묶음. 순서는 셰이더의 uGlow와 같다. */
 export const GLOW = { store: 0, park: 1, orange: 2, green: 3, road: 4, train: 5, always: 6, flash: 7 } as const;
 export class Part { pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; }
@@ -103,6 +104,16 @@ export class Geo {
     const p = this.part('glow'), i0 = p.uv.length, om = this.mat, oc = this.col, os = this.seg;
     this.mat = 'glow'; this.col = col; this.seg = 1e9; fn(); this.mat = om; this.col = oc; this.seg = os;
     for (let i = i0; i < p.uv.length; i += 2) { p.uv[i] = group; p.uv[i + 1] = power; }
+  }
+  /** 그림판의 그림을 붙인 판 (중심, 로컬 +Z를 본다). em이 있으면 그 묶음(group)과 함께 빛난다. */
+  sign(name: string, w: number, h: number, x: number, y: number, z: number, em = 0, group: number = GLOW.store, ry = 0) {
+    const [u0, v0, u1, v1] = signUv(name), c = Math.cos(ry), s = Math.sin(ry);
+    this.grid(Math.max(1, Math.ceil(w / 0.7)), Math.max(1, Math.ceil(h / 0.7)), (u, v) => [V(x + (u - 0.5) * w * c, y + (v - 0.5) * h, z - (u - 0.5) * w * s), V(s, 0, c), u0 + (u1 - u0) * u, v0 + (v1 - v0) * v], { mat: 'sign', col: [em, group, 1] });
+  }
+  /** 원통에 두른 그림 (컵, 캔) */
+  signCyl(name: string, r0: number, r1: number, h: number, x: number, y: number, z: number, n = 9, turn = 0) {
+    const [u0, v0, u1, v1] = signUv(name);
+    this.grid(n, 1, (u, v) => { const a = -u * Math.PI * 2 + turn, r = r0 + (r1 - r0) * v; return [V(x + Math.cos(a) * r, y + h * v, z + Math.sin(a) * r), V(Math.cos(a), 0, Math.sin(a)), u0 + (u1 - u0) * u, v0 + (v1 - v0) * v]; }, { mat: 'sign', col: [0, 0, 1] });
   }
   /** 만들어 둔 모든 정점을 옮긴다. f는 새 위치와 회전각(Y축)을 준다. */
   warp(f: (x: number, z: number) => { x: number; z: number; heading: number }) {

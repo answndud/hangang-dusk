@@ -2,13 +2,13 @@
 import { bridgeChunks } from './bridge';
 import type { Chunk, MatKey } from './geo';
 import { BRIDGE, SHORE } from './layout';
-import { siteChunk } from './site';
+import { siteChunks } from './site';
 
 export interface Placed extends Chunk { x: number }
-export const staticChunks = (): Placed[] => [...bridgeChunks().map((c) => ({ ...c, x: BRIDGE.x })), { ...siteChunk(), x: 0 }];
+export const staticChunks = (): Placed[] => [...bridgeChunks().map((c) => ({ ...c, x: BRIDGE.x })), ...siteChunks().map((c) => ({ ...c, x: 0 }))];
 
 /** 빛을 굽지 않는 재질 */
-export const UNLIT: ReadonlySet<MatKey> = new Set<MatKey>(['glow', 'glass', 'sign']);
+export const UNLIT: ReadonlySet<MatKey> = new Set<MatKey>(['glow', 'glass']);
 
 /** 바닥 빛지도: 넓은 구역과 편의점 앞마당 두 장. 현장 좌표 범위와 칸 크기 */
 export const GROUND_MAPS = [

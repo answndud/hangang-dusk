@@ -35,8 +35,12 @@ export function createFar(): THREE.Group {
   box(-700, SHORE.farZ + 40, 6400, 70, 5.5, [0, 2, 0.55]); box(-1100, SHORE.farZ + 560, 7000, 900, 9, [0, 2, 0.55]);
   for (let x = -2700; x < 1800; x += 31) box(x + r() * 6, SHORE.farZ + 6, 0.9, 0.9, 13.6, [0.2, 4, 5 + r() * 3], 0, 12.7);
   for (let i = 0; i < 260; i++) box(-2700 + r() * 4500, SHORE.farZ + 5, 0.8, 0.5, 7 + r() * 0.6, [r() < 0.45 ? 0.9 : 0.4, 4, 3.5], 0, 6.4);
-  // 서쪽 강변의 낮은 숲
-  for (let i = 0; i < 170; i++) { const x = -150 - r() * 1150; box(x, SHORE.edgeZ - 6 - r() * 40 - (-x - 150) * 0.02, 8 + r() * 14, 8, 3 + r() * 6, [0, 2, 0.45], r() * 3); }
+  // 나무 실루엣(6): 서쪽 강변, 북쪽 제방 아래와 위
+  const grove = (x: number, z: number, w: number, h: number, y0 = -0.2) => { const i = [r(), 6, 0.55 + r() * 0.5], c = Math.hypot(x, z) || 1, X = (z / c) * w / 2, Z = (-x / c) * w / 2; quad([[x - X, y0, z - Z], [x + X, y0, z + Z], [x + X, y0 + h, z + Z], [x - X, y0 + h, z - Z]], [-x / c, 0, -z / c], w, h, i); };
+  for (let i = 0; i < 150; i++) { const x = -135 - r() * 1150; grove(x, SHORE.edgeZ - 3 - r() * 55 - (-x - 135) * 0.02, 9 + r() * 9, 5 + r() * 6); }
+  for (let i = 0; i < 120; i++) { const x = -330 + r() * 620; grove(x, -44 - r() * 36, 8 + r() * 8, 6 + r() * 6); } for (let i = 0; i < 70; i++) grove(-420 + r() * 800, -104 - r() * 8, 9 + r() * 9, 6 + r() * 5, 5.2); for (let i = 0; i < 60; i++) grove(66 + r() * 300, -40 + r() * 54, 9 + r() * 8, 6 + r() * 6);
+  for (let x = -900; x < 700; x += 100) { quad([[x, -0.2, -84], [x + 100, -0.2, -84], [x + 100, 5.4, -100], [x, 5.4, -100]], [0, 0.94, 0.33], 100, 17, [0.2, 7, 1]); quad([[x, 5.4, -100], [x + 100, 5.4, -100], [x + 100, 5.4, -400], [x, 5.4, -400]], [0, 1, 0], 100, 300, [0.2, 7, 0.8]); }
+  for (let x = -260; x < 260; x += 26) { box(x, -101, 0.14, 0.14, 11.4, [0, 2, 0.5], 0, 5.2); box(x, -100.6, 0.7, 0.4, 11.5, [0.2, 4, 7], 0, 11.3); }
   // 영동대교: 약 1.05km 서쪽. 낮은 거더교
   for (let z = -20; z < 1130; z += 50) { box(-1160, z, 24, 50.5, 13.2, [0, 2, 0.8], 0, 10.2); box(-1160, z, 14, 3.2, 10.2, [0, 2, 1.0], 0, WATER_Y - 1); for (const s of [-1, 1]) { box(-1160 + s * 11, z + 12, 0.3, 0.3, 23, [0, 2, 0.5], 0, 13); box(-1160 + s * 10, z + 12, 1.5, 0.9, 23.1, [0.25, 4, 9], 0, 22.5); } }
   // 산: 겹친 능선
@@ -50,6 +54,10 @@ export function createFar(): THREE.Group {
       if(k==3){ c=E*vec3(.05,.062,.09)*vI.z; gl_FragColor=vec4(mix(uHaze,c,exp(-d*.00013)),d); return; }
       if(k==4){ vec3 l=vI.x>.8?vec3(1.,.10,.05):vI.x>.35?vec3(1.,.93,.80):vec3(1.,.80,.50); gl_FragColor=vec4(l*vI.z*max(uGlow[4],.02),d); return; }
       if(k==5){ gl_FragColor=vec4(vec3(1.,.07,.04)*vI.z*uGlow[4],d); return; }
+      if(k==6){ // 잎 진 나무 무리
+        float s=vI.x*37.; vec2 q=vUv2; float n=texture2D(uCloudTex,q*vec2(.045,.05)+s).r, m=texture2D(uCloudTex,q*vec2(.31,.23)+s*2.).a, w=max(fwidth(q.x),fwidth(q.y));
+        float cr=smoothstep(0.,2.2,q.y)*(n*1.5+.05)-q.y*.045+(m-.5)*.75*smoothstep(1.2,.1,w); if(cr<.40) discard; c=E*vec3(.026,.026,.032)*vI.z*(.7+.6*m); gl_FragColor=vec4(haze(c,d),d); return; }
+      if(k==7){ c=E*vec3(.050,.052,.034)*vI.z*(.6+.8*texture2D(uCloudTex,vP.xz*.09).a); gl_FragColor=vec4(haze(c,d),d); return; }
       c=E*vec3(.022,.032,.052)*vI.z;
       if(k<2){
         bool ap=k==0; vec2 cell=ap?vec2(3.4,2.85):vec2(2.1,3.7), q=vUv2/cell, id=floor(q), f=fract(q), w=fwidth(q); float s=vI.x*97.;

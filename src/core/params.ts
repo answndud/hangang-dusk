@@ -1,8 +1,10 @@
-const q = new URLSearchParams(location.search);
-const num = (k: string) => { const v = q.get(k); if (v === null || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
-/** 주소 매개변수. 지정하지 않은 값은 null. */
-export const params = { view: num('view'), time: num('time'), train: num('train'),
-  /** 장면 시계(초)를 이 값에 멈춘다. 움직임을 같은 간격으로 캡처할 때 쓴다. */
-  clock: num('clock'),
-  /** 개발용 자유 시점: 현장 좌표 x,y,z,시선x,y,z,세로화각 */
-  cam: q.get('cam')?.split(',').map(Number) ?? null };
+export interface Params { view: number | null; time: number | null; train: number | null; clock: number | null; still: boolean; fx: boolean; quality: string | null; cam: number[] | null }
+/** 주소 매개변수. 지정하지 않은 값은 null.
+ *  view=1..6 고정 시점, time=분(3..50), train=0..1 전동차를 세울 자리, clock=장면 시계(초), still=1 한 장만 그리고 멈춤,
+ *  fx=0 후처리 끄기, quality=high|medium|low, cam=x,y,z,시선x,y,z,세로화각 (개발용, 현장 좌표) */
+export function parseParams(search: string): Params {
+  const q = new URLSearchParams(search), num = (k: string) => { const v = q.get(k); if (v === null || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+  const cam = q.get('cam')?.split(',').map(Number) ?? null;
+  return { view: num('view'), time: num('time'), train: num('train'), clock: num('clock'), still: q.has('still'), fx: q.get('fx') !== '0', quality: q.get('quality'), cam: cam?.length === 7 && cam.every(Number.isFinite) ? cam : null };
+}
+export const params = parseParams(location.search);

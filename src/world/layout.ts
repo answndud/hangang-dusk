@@ -59,6 +59,6 @@ export const VIEWS: Record<number, View> = {
   2: { name: '물웅덩이 반사', pos: [-3.5, 0.5, 2.6], look: [-100 * Math.cos(mainDir), 1.2, 100 * Math.sin(mainDir)], fov: 43.5 },
   3: { name: '교각 올려다보기', pos: [-74, EYE, 17.4], look: [-101, 19.5, 58], fov: 60 },
   4: { name: '편의점 정면', pos: [-31.5, EYE, 11.6], look: [-45, 2.4, 8.2], fov: 43.5 },
-  5: { name: '라면 조리기와 테이블', pos: [-33.0, 1.45, 3.6], look: [-55, 5.0, 22], fov: 43.5 },
+  5: { name: '라면 조리기와 테이블', pos: [-35.4, 1.5, 8.6], look: [-42.6, 1.95, 13.0], fov: 43.5 },
   6: { name: '난간에서 본 강', pos: [-18, EYE, 18.0], look: [-60, 3.2, 160], fov: 43.5 },
 };

@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { SHOULDER } from '../time/evening';
 import { U } from './uniforms';
 
+/** 대표 구도에서 노출이 그대로(1배)가 되는 밝기. 밤에는 눈이 밝은 곳을 기준으로 삼지 않게 낮춘다. */
+const KEYS: [number, number][] = [[3, 0.3], [15, 0.25], [30, 0.09], [50, 0.04]];
+const keyOf = (m: number) => { let i = 0; while (i < KEYS.length - 2 && m > KEYS[i + 1][0]) i++; const [a, x] = KEYS[i], [b, y] = KEYS[i + 1], k = Math.min(1, Math.max(0, (m - a) / (b - a))); return Math.exp(Math.log(x) * (1 - k) + Math.log(y) * k); };
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 export class Post {
   readonly rt: THREE.WebGLRenderTarget;
@@ -14,20 +17,26 @@ export class Post {
   private up = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { t: { value: null }, px: { value: new THREE.Vector2() }, a: { value: 0.6 } }, vertexShader: VS,
     fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float a; vec3 s(float x,float y){ return texture2D(t,vUv+vec2(x,y)*px).rgb; }
     void main(){ vec3 c=s(0.,0.)*.25+(s(1.,0.)+s(-1.,0.)+s(0.,1.)+s(0.,-1.))*.125+(s(1.,1.)+s(-1.,1.)+s(1.,-1.)+s(-1.,-1.))*.0625; gl_FragColor=vec4(c,a); }` });
-  readonly final = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, b: { value: null }, uExposure: U.uExposure, uAdapt: { value: 1 }, uFx: { value: 1 }, uAspect: { value: 1.6 }, uSeed: { value: 0 } }, vertexShader: VS,
-    fragmentShader: `varying vec2 vUv; uniform sampler2D t,b; uniform float uExposure,uAdapt,uFx,uAspect,uSeed;
+  readonly final = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, b: { value: null }, uExposure: U.uExposure, tA: { value: null }, uFx: { value: 1 }, uAspect: { value: 1.6 }, uSeed: { value: 0 } }, vertexShader: VS,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D t,b; uniform sampler2D tA; uniform float uExposure,uFx,uAspect,uSeed;
     float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
     vec3 tone(vec3 x){ const float a=${SHOULDER}; return mix(x,a+(1.-a)*(1.-exp(-(x-a)/(1.-a))),step(a,x)); }
     void main(){
       vec2 c=(vUv-.5)*vec2(uAspect,1.); float r2=dot(c,c); vec2 uv=.5+(vUv-.5)*(1.-uFx*.022*(1.-r2*.55)); 
       vec3 x=texture2D(t,uv).rgb; x=mix(x,texture2D(b,uv).rgb,.055*uFx);
-      x*=uExposure*uAdapt; x*=1.-uFx*.17*smoothstep(.15,1.05,r2);
+      x*=uExposure*texture2D(tA,vec2(.5)).r; x*=1.-uFx*.17*smoothstep(.15,1.05,r2);
       float l=dot(x,vec3(.2126,.7152,.0722)); x=mix(x,vec3(l),smoothstep(1.6,10.,l)*.55);
       x=tone(max(x,0.)); x+= (vec3(.012,.010,.020))*(1.-smoothstep(0.,.12,l)); // 그늘은 검정이 아니라 남보라
       vec3 s=mix(x*12.92,1.055*pow(max(x,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,x));
       float g=h(gl_FragCoord.xy+uSeed)+h(gl_FragCoord.xy*1.3+uSeed+17.)-1.; s+=g*(uFx*.013+.002);
       gl_FragColor=vec4(s,1.);
     }` });
+  /** 눈의 적응: 화면 평균 밝기를 보고 노출을 조금씩 옮긴다. 1x1 그림에 지난 값과 섞어 쌓는다. */
+  private eye = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  private adapt = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { t: { value: null }, a: { value: 1 }, uExposure: U.uExposure, uKey: { value: 0.3 } }, vertexShader: VS,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform float a,uExposure,uKey; void main(){ float s=0.,w=0.; for(int j=0;j<5;j++) for(int i=0;i<7;i++){ vec2 q=(vec2(float(i),float(j))+.5)/vec2(7.,5.); float k=1.3-length(q-.5); s+=k*log(dot(texture2D(t,q).rgb,vec3(.3,.6,.1))*uExposure+.004); w+=k; } float L=exp(s/w); gl_FragColor=vec4(vec3(clamp(pow(uKey/L,.28),.80,1.22)),a); }` });
+  configure(samples: number) { if (this.rt.samples !== samples) { this.rt.samples = samples; this.rt.dispose(); } }
+  setEffects(on: boolean) { this.final.uniforms.uFx.value = on ? 1 : 0; }
   constructor(samples: number) {
     this.rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples });
     this.scene.add(this.quad); this.quad.frustumCulled = false;
@@ -38,10 +47,11 @@ export class Post {
     this.final.uniforms.uAspect.value = w / h;
   }
   private pass(r: THREE.WebGLRenderer, m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; r.setRenderTarget(to); r.render(this.scene, this.cam); }
-  render(r: THREE.WebGLRenderer) {
+  render(r: THREE.WebGLRenderer, dt: number) {
     const ac = r.autoClear; r.autoClear = false;
     let src = this.rt; this.chain.forEach((c, i) => { const u = this.down.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i ? 0 : 1; this.pass(r, this.down, c); src = c; });
     for (let i = this.chain.length - 1; i > 0; i--) { const u = this.up.uniforms; u.t.value = this.chain[i].texture; u.px.value.set(1 / this.chain[i].width, 1 / this.chain[i].height); this.pass(r, this.up, this.chain[i - 1]); }
+    { const u = this.adapt.uniforms; u.t.value = this.chain[this.chain.length - 2].texture; u.a.value = 1 - Math.exp(-dt / 1.6); u.uKey.value = keyOf(U.uMinutes.value); this.pass(r, this.adapt, this.eye); this.final.uniforms.tA.value = this.eye.texture; if (dt !== Infinity) this.final.uniforms.uSeed.value = Math.random() * 500; }
     this.final.uniforms.t.value = this.rt.texture; this.final.uniforms.b.value = this.chain[0].texture; this.pass(r, this.final, null);
     r.autoClear = ac;
   }

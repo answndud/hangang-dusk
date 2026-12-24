@@ -5,15 +5,18 @@ import { U } from './uniforms';
 import { tex } from './textures';
 import type { MatKey } from '../world/geo';
 
-const VERT = /* glsl */ `${SITE_VERT}
+const VERT = /* glsl */ `${SITE_VERT} uniform float uTime;
 attribute vec3 aCol; attribute vec4 bk0, bk1;
 varying vec3 vP, vN, vC; varying vec2 vUv2; varying vec4 vB0, vB1;
 void main(){
-  mat4 m = modelMatrix;
+  mat4 m = modelMatrix; vec3 position0=position;
+  #ifdef SWAY
+    position0.xz += uv.x*(vec2(sin(uTime*1.1+position.x*.7),cos(uTime*.83+position.z*.6))*.7+vec2(sin(uTime*2.7+position.y*2.+position.x),0.)*.3);
+  #endif
   #ifdef USE_INSTANCING
     m = m * instanceMatrix;
   #endif
-  vec4 w = m*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(m)*normal; vC=aCol; vUv2=uv; vB0=bk0; vB1=bk1;
+  vec4 w = m*vec4(position0,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(m)*normal; vC=aCol; vUv2=uv; vB0=bk0; vB1=bk1;
   gl_Position = projectionMatrix*viewMatrix*w;
 }`;
 const FRAG = /* glsl */ `${COMMON}
@@ -23,6 +26,13 @@ void main(){
   vec3 N0=normalize(vN); if(!gl_FrontFacing) N0=-N0;
   vec3 V=uCam-vP; float dist=length(V); V/=dist;
   vec3 N=N0, alb=vC; float rough=uRough; vec2 uv=vUv2*uScale;
+  #ifdef TURN
+    uv=uv.yx*vec2(1.,-1.);
+  #endif
+  float em=0.; int eg=0;
+  #ifdef SIGN
+    alb=texture2D(tD,vUv2).rgb*.8; em=vC.r; eg=int(vC.g+.5);
+  #endif
   #ifdef MAPPED
     // 큰 얼룩과 작은 입자를 섞어 반복을 숨긴다
     vec2 uvb = mat2(.8,-.6,.6,.8)*uv*.37+.31;
@@ -34,10 +44,15 @@ void main(){
     vec3 nm=texture2D(tN,uv).xyz*2.-1.; nm.xy*=uBump*smoothstep(140.,20.,dist);
     N=normalize(T*inv*nm.x+B*inv*nm.y+N0*max(nm.z,.2));
   #endif
-  vec4 g1=texture2D(uCloudTex, vec2(vP.x+vP.z, vP.y)*.043), g2=texture2D(uCloudTex, vec2((vP.x+vP.z)*.61, vP.y*.027));
-  float streak=smoothstep(.45,.62,g2.a)*(1.-abs(N0.y)); // 빗물이 흘러내린 자국
-  alb *= 1.-uGrime*(streak*.5+smoothstep(.42,.62,g1.b)*.16);
-  float wet = clamp(N0.y,0.,1.)*.8 + streak*uGrime*.4; alb*=1.-wet*.35; rough=mix(rough,.18,wet*.7);
+  vec4 g1=texture2D(uCloudTex, vec2(vP.x+vP.z, vP.y)*.043), g2=texture2D(uCloudTex, vec2((vP.x+vP.z)*.31+g1.r*.05, vP.y*.043)), g3=texture2D(uCloudTex, vec2(vP.x-vP.z,vP.y*1.3)*.17);
+  float streak=smoothstep(.42,.70,g2.b)*(1.-abs(N0.y)); // 빗물이 흘러내린 자국
+  alb *= 1.-uGrime*(streak*.30+smoothstep(.40,.64,g1.b)*.34+smoothstep(.5,.66,g3.b)*.16);
+  float wet = clamp(N0.y,0.,1.)*.8 + streak*uGrime*.4; alb*=1.-wet*.35; 
+  #ifdef TURN
+    rough=mix(rough,.42,wet); alb*=1.-wet*.25;
+  #else
+    rough=mix(rough,.18,wet*.7);
+  #endif
   #ifdef FORMWORK
     // 거푸집 자국: 1.8m 단 높이 줄과 세로 이음, 긴결재 구멍
     vec2 fw=vec2(vUv2.x/1.22, (vP.y+2.)/1.8), fd=abs(fract(fw)-.5), fww=fwidth(fw)+1e-4;
@@ -55,11 +70,18 @@ void main(){
   vec3 F0=mix(vec3(.04),alb,uMetal); float nv=max(dot(N,V),0.);
   vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*fres(nv);
   vec3 env=skyRough(R,rough)*smoothstep(-.35-rough*.4,.12,R.y)*smoothstep(0.,.55,sv+.05)+(E-sv*.0)*.35*rough;
-  vec3 c=alb*(1.-uMetal*.85)*E+env*F*mix(1.,.55,rough);
+  #ifdef MATTE
+    vec3 c=alb*E;
+  #else
+    vec3 c=alb*(1.-uMetal*.85)*E+env*F*mix(1.,.55,rough);
+  #endif
+  #ifdef SIGN
+    c+=alb*em*uGlow[eg];
+  #endif
   gl_FragColor=vec4(haze(c,dist),dist);
 }`;
 
-interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; double?: boolean }
+interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; double?: boolean }
 const DEFS: Partial<Record<MatKey, Def>> = {
   steel: { map: 'floor', avg: 0x565654, scale: 0.45, bump: 0.25, rough: 0.48, roughMap: [0, 0.25], metal: 0.1, grime: 0.3, detail: 0.4 },
   conc: { map: 'wall', avg: 0x8d8570, scale: 0.4, bump: 0.8, rough: 0.8, roughMap: [0, 0.3], grime: 0.6, detail: 0.8, formwork: true },
@@ -67,13 +89,19 @@ const DEFS: Partial<Record<MatKey, Def>> = {
   paint: { map: 'floor', avg: 0x565654, scale: 0.6, bump: 0.12, rough: 0.42, roughMap: [0, 0.2], grime: 0.14, detail: 0.15 },
   metal: { rough: 0.42, metal: 0.45, grime: 0.3 },
   inox: { map: 'floor', avg: 0x565654, scale: 0.8, bump: 0.08, rough: 0.28, roughMap: [0, 0.2], metal: 0.85, grime: 0.1, detail: 0.15 },
-  wood: { map: 'planks', avg: 0x50433b, scale: 0.55, bump: 0.9, rough: 0.5, roughMap: [0, 0.4], grime: 0.2, detail: 0.9 },
+  wood: { map: 'planks', avg: 0x50433b, scale: 0.55, bump: 0.9, rough: 0.62, turn: true, roughMap: [0, 0.4], grime: 0.2, detail: 0.9 },
   rock: { map: 'floor', avg: 0x565654, scale: 0.7, bump: 1.2, rough: 0.55, roughMap: [0, 0.3], grime: 0.5, detail: 1 },
   bark: { map: 'bark', avg: 0x42362a, scale: 0.8, bump: 1.4, rough: 0.8, roughMap: [0, 0.3], grime: 0.2, detail: 1 },
-  leaf: { rough: 0.6, grime: 0.2, double: true },
+  leaf: { rough: 1, grime: 0.2, double: true, sway: true, matte: true },
+  cloth: { map: 'floor', avg: 0x565654, scale: 1.4, bump: 0.15, rough: 0.95, grime: 0.25, detail: 0.2, matte: true },
+  sign: { rough: 0.4, grime: 0.06, sign: true },
 };
 const cache = new Map<string, THREE.Texture>();
 const load = (f: string, srgb: boolean) => { let t = cache.get(f); if (!t) cache.set(f, (t = tex(f, srgb))); return t; };
+
+let signTex: THREE.Texture | null = null;
+/** 간판 그림은 글꼴을 읽은 뒤에 만들어지므로 재질보다 먼저 넣어 준다 */
+export const setSignTexture = (t: THREE.Texture) => { signTex = t; };
 
 export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   const d = DEFS[k]!, u: Record<string, THREE.IUniform> = {
@@ -83,6 +111,10 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   const defines: Record<string, number> = {};
   if (d.map) { defines.MAPPED = 1; u.tD.value = load(d.map + '_d', true); u.tN.value = load(d.map + '_n', false); u.tR.value = load(d.map + '_r', false); }
   if (d.formwork) defines.FORMWORK = 1;
+  if (d.turn) defines.TURN = 1;
+  if (d.matte) defines.MATTE = 1;
+  if (d.sway) defines.SWAY = 1;
+  if (d.sign) { defines.SIGN = 1; u.tD.value = signTex; }
   return new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT, fragmentShader: FRAG, side: d.double ? THREE.DoubleSide : THREE.FrontSide, name: k });
 }
 
@@ -102,6 +134,6 @@ export const glassMaterial = () => new THREE.ShaderMaterial({
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   vertexShader: `${SITE_VERT} varying vec3 vP, vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `${COMMON} varying vec3 vP, vN; void main(){ vec3 V=normalize(uCam-vP), N=normalize(vN); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); float F=.05+.95*fres(dot(N,V));
-    float drops=smoothstep(.66,.7,texture2D(uCloudTex,vec2(vP.x+vP.z,vP.y)*1.7).a)*.08;
+    float drops=smoothstep(.69,.74,texture2D(uCloudTex,vec2(vP.x+vP.z,vP.y)*1.7).a)*.04;
     gl_FragColor=vec4(skyRough(R,.05)*F*.7+drops*uBase[3]*.4, clamp(F*.8+.05+drops,0.,1.)); }`,
 });

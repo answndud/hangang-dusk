@@ -5,6 +5,7 @@ import { GROUND_MAPS, mapSize } from '../world/static';
 import { tileFbm } from '../core/rng';
 import { COMMON, SITE_VERT } from './glsl';
 import { MIRROR_GLSL, type Mirror } from './mirror';
+import { bikeMark } from './signArt';
 import { tex } from './textures';
 import { U } from './uniforms';
 
@@ -38,10 +39,10 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     name: 'ground', defines: { TAPS: taps },
     uniforms: { ...U, ...mirror.uniforms, uSite: { value: new THREE.Matrix4().makeRotationY(SITE_ROT) }, tPool: { value: poolTexture() }, tA0: { value: maps[0][0] }, tA1: { value: maps[0][1] }, tB0: { value: maps[1][0] }, tB1: { value: maps[1][1] },
-      tFd: { value: tex('floor_d', true) }, tFn: { value: tex('floor_n') }, tAd: { value: tex('asphalt_d', true) }, tAn: { value: tex('asphalt_n') } },
+      tMark: { value: bikeMark() }, tFd: { value: tex('floor_d', true) }, tFn: { value: tex('floor_n') }, tAd: { value: tex('asphalt_d', true) }, tAn: { value: tex('asphalt_n') } },
     vertexShader: `${SITE_VERT} varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `${COMMON}${MIRROR_GLSL}
-    varying vec3 vP; uniform sampler2D tPool, tA0, tA1, tB0, tB1, tFd, tFn, tAd, tAn;
+    varying vec3 vP; uniform sampler2D tPool, tMark, tA0, tA1, tB0, tB1, tFd, tFn, tAd, tAn;
     float aaLine(float d, float w, float fw){ return clamp((w-d)/fw+.5,0.,1.); }
     void main(){
       vec3 V=uCam-vP; float ds=length(V); V/=ds; vec2 p=vP.xz; vec2 fw2=fwidth(p); float px=max(fw2.x,fw2.y)+1e-5;
@@ -49,13 +50,15 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
       vec2 r0=vec2(${G0.x0.toFixed(1)},${G0.z0.toFixed(1)}), rs=vec2(${(G0.x1 - G0.x0).toFixed(1)},${(G0.z1 - G0.z0).toFixed(1)}); vec2 pu=(p-r0)/rs; bool in0=all(greaterThan(pu,vec2(0.)))&&all(lessThan(pu,vec2(1.)));
       float pool = in0 ? texture2D(tPool,pu).r : .3+(n1.b-.5)*.8;
       vec3 alb; vec2 slope=vec2(0.); float micro, low=0., film; // low: 주변보다 낮은 정도
-      float near=smoothstep(45.,6.,ds);
+      float near=smoothstep(45.,6.,ds), fine=clamp(.012/px,0.,1.);
       if(p.y>${f1(SHORE.bikeZ0)} && p.y<${f1(SHORE.bikeZ1)}){
         // 자전거도로: 아스팔트
         vec2 uv=p*.42; vec3 t=texture2D(tAd,uv).rgb/.1; alb=vec3(.050,.049,.054)*mix(vec3(1.),t,.8)*(.8+.4*n1.g); vec2 nn=texture2D(tAn,uv).xy*2.-1.; slope=nn*.35*near; micro=.13; film=.55+.25*n2.b;
         float dz=p.y-${f1((SHORE.bikeZ0 + SHORE.bikeZ1) / 2)}, worn=smoothstep(.30,.52,n3.a*.6+n2.g*.4+.06);
         float edge=max(aaLine(abs(p.y-${f1(SHORE.bikeZ0 + 0.18)}),.05,px),aaLine(abs(p.y-${f1(SHORE.bikeZ1 - 0.18)}),.05,px)), mid=aaLine(abs(dz),.05,px)*step(fract(p.x/5.),.62);
         alb=mix(alb,vec3(.42,.42,.40),edge*worn*.85); alb=mix(alb,vec3(.42,.25,.05),mid*worn*.85);
+        // 자전거 표시: 차로마다 18m 간격, 가는 방향으로 선다
+        float sd=dz>0.?1.:-1.; vec2 mk=vec2(-(dz-sd*1.05)*sd/1.0+.5, (fract((p.x*sd+4.)/18.)*18.)/2.0); if(mk.x>0.&&mk.x<1.&&mk.y<1.) alb=mix(alb,vec3(.42),texture2D(tMark,mk).r*worn*.9);
       } else if(p.y>=${f1(SHORE.bikeZ1)}){
         // 난간 쪽 콘크리트 띠
         vec2 uv=p*.5; alb=vec3(.105,.100,.096)*mix(vec3(1.),texture2D(tFd,uv).rgb/.095,.9)*(.75+.5*n1.g); slope=(texture2D(tFn,uv).xy*2.-1.)*.4*near; micro=.10; film=.6;
@@ -64,14 +67,25 @@ export function createGround(mirror: Mirror, maps: THREE.DataTexture[][], taps: 
         // 블록 포장: 20x10cm, 한 줄씩 어긋나게. 구역마다 붉은 갈색과 회색이 바뀐다.
         vec2 zone=floor(p/vec2(4.8,4.8)); float band=step(fract(p.x/9.6),.0834); float red=step(.44,hash12(zone+3.)); red=mix(red,0.,band);
         vec2 q=p/vec2(.2,.1); float row=floor(q.y); q.x+=.5*mod(row,2.); vec2 id=floor(q), fq=fract(q); vec2 h=hash22(id+.5); float h3=hash12(id*1.7+9.);
-        vec2 e=min(fq,1.-fq)*vec2(.2,.1); float d=min(e.x,e.y), jn=aaLine(d,.0028+.0014*n2.a,px)*clamp(.006/px+.25,0.,1.); float fine=clamp(.012/px,0.,1.); float bevel=(1.-smoothstep(.003,.009,d))*fine*fine; // 멀어지면 블록 하나하나의 높낮이를 지운다
+        vec2 e=min(fq,1.-fq)*vec2(.2,.1); float d=min(e.x,e.y), jn=aaLine(d,.0028+.0014*n2.a,px)*clamp(.006/px+.25,0.,1.); float bevel=(1.-smoothstep(.003,.009,d))*fine*fine; // 멀어지면 블록 하나하나의 높낮이를 지운다
         vec3 cr=mix(vec3(.118,.058,.046),vec3(.150,.082,.062),h.x), cg=mix(vec3(.088,.085,.086),vec3(.135,.128,.124),h.x); if(h3>.93) red=1.-red;
         alb=mix(cg,cr,red)*(.72+.5*h.y*h.y+.12*h3); vec3 t=texture2D(tFd,p*1.1+h*.7).rgb/.095; alb*=mix(vec3(1.),t,.85)*(.72+.56*n1.g);
         float sunk=smoothstep(.62,.72,n2.g+(h.x-.5)*.08); low=sunk*.10+((h.y-.5)*.035+jn*.10)*fine;
         vec2 dir=step(e.yx,e.xy).yx*sign(.5-fq)*vec2(1.); vec2 bs=(e.x<e.y?vec2(sign(.5-fq.x),0.):vec2(0.,sign(.5-fq.y)));
         slope=((h-.5)*.030*fine+bs*bevel*.35+(texture2D(tFn,p*1.1+h*.7).xy*2.-1.)*.28)*near; micro=.105+.05*h3; film=.30+.75*smoothstep(.35,.66,n2.b*.5+n1.r*.5)+.14*(h3-.5);
         vec3 moss=vec3(.030,.040,.018); alb=mix(alb,mix(vec3(.030,.027,.026),moss,smoothstep(.45,.6,n2.r)),jn*.9);
+        // 점자블록과 배수로
+        float tz=p.y-12.95; if(abs(tz)<.3){ vec2 tb=p/.3, tf=fract(tb*vec2(1.,1.)); vec2 te=min(tf,1.-tf)*.3; float stop=step(.92,hash12(floor(vec2(p.x/6.,2.)))); vec2 bar=vec2(0.,fract(tb.y*4.)-.5), dot2=fract(tb*5.)-.5; float up=mix(1.-smoothstep(.24,.34,abs(bar.y)),1.-smoothstep(.26,.36,length(dot2)),stop)*fine;
+          float tj=aaLine(min(te.x,te.y),.002,px); alb=vec3(.33,.215,.035)*(.55+.55*hash12(floor(tb)+2.))*(.72+.5*n1.g)*mix(.75,1.,smoothstep(.35,.5,n3.a)); alb*=1.-.5*tj; low=-.03+(1.-up)*.03; slope=(bar*.0+(texture2D(tFn,p*1.1).xy*2.-1.)*.25+vec2(0.,bar.y)*step(.24,abs(bar.y))*(1.-stop)*fine)*near; micro=.13; }
+        float gz=p.y-13.44; if(abs(gz)<.14){ float bar=step(.45,fract(p.x/.032))*fine+.55*(1.-fine), fr=step(.115,abs(gz)); vec2 pj=abs(fract(p.x)-.5)*vec2(1.); float g0=max(max(bar*step(abs(fract(gz/.115)-.5),.42),fr),step(.488,pj.x)); alb=mix(vec3(.006),vec3(.085,.087,.09),g0); low=mix(-.4,-.05,g0); micro=.16; film=.35*g0; slope*=.3; }
       }
+      // 광장 바깥: 젖은 잔디와 흙
+      float gd=max(max(-38.-p.y,(-120.-p.x)*step(p.y,13.)),p.x-52.)+(n2.a-.5)*1.2+(n1.r-.5)*3.; float grass=p.y>12.6?0.:clamp(gd/max(px*1.5,.05)+.5,0.,1.);
+      if(grass>0.){ vec3 gc=mix(vec3(.040,.043,.020),vec3(.070,.058,.030),smoothstep(.35,.65,n2.b))*(.55+.9*n3.a); alb=mix(alb,gc,grass); film=mix(film,.12,grass); low=mix(low,-.12,grass); slope*=1.-grass; micro=mix(micro,.3,grass); }
+      // 맨홀 뚜껑 셋
+      for(int i=0;i<3;i++){ vec2 mc=i==0?vec2(-9.6,9.9):i==1?vec2(-30.2,2.2):vec2(-49.,15.2); vec2 q=p-mc; float r=length(q); if(r<.40){ vec2 k=fract(q/.06)-.5; float tread=(1.-smoothstep(.16,.26,min(abs(k.x+k.y),abs(k.x-k.y))))*fine; float ring=aaLine(abs(r-.335),.008,px), rim=smoothstep(.375,.385,r); alb=mix(vec3(.060,.056,.054)*(.7+.6*n3.g),vec3(.10,.097,.092),rim)*(1.-.8*ring); low=.02*(1.-tread)-.04; slope=k*.25*fine*(1.-rim); micro=.14; film=.7; } }
+      // 젖어 달라붙은 버들잎
+      if(ds<30.){ float lf=smoothstep(.46,.66,n2.g*.6+n1.a*.4+exp(-abs(p.y-13.)*1.6)*.16+exp(-abs(p.y-18.6)*3.)*.2); for(int i=0;i<2;i++){ vec2 q=p*(i==0?7.:4.7)+float(i)*17.3, id=floor(q); vec2 h=hash22(id+31.*float(i)); float a=h.x*6.28; vec2 c=(fract(q)-.5-(h.yx-.5)*.45)*mat2(cos(a),-sin(a),sin(a),cos(a)); float L=length(c*vec2(1.,5.5)+vec2(0.,sin(c.x*5.)*.4)); float on=step(hash12(id+77.),lf*.34); float m=on*clamp((.38-L)/(px*9.)+.5,0.,1.)*clamp(.03/px,0.,1.); alb=mix(alb,mix(vec3(.19,.125,.030),vec3(.095,.052,.022),hash12(id+5.))*(.7+.6*abs(c.y*9.)),m); low-=m*.05; slope=mix(slope,vec2(.04)*c,m); film=mix(film,.55,m); } }
       // 물 높이: 천천히 변하는 웅덩이 지도 + 가장자리를 흩트리는 잔 얼룩 + 꺼진 블록
       float lvl=pool+low+(n3.r-.5)*.07+(n2.a-.5)*.06, water=smoothstep(.545-px*.35,.575+px*.35,lvl), damp=smoothstep(.30,.56,lvl);
       alb*=mix(.78,.42,damp); film=clamp(film+damp*.55,0.,1.);

@@ -60,7 +60,7 @@ export const elevOfRow = (j: number) => ((j / (LUT_H - 1)) ** 2) * 90;
 export const SUN_DIR: [number, number] = [-Math.SQRT1_2, Math.SQRT1_2];
 
 /** 인공조명 세기: 편의점, 공원등, 교각 주황, 상판 초록, 위층 가로등 */
-export const GAIN = [2.4, 1.3, 3.6, 2.2, 1.2];
+export const GAIN = [3.3, 1.3, 3.6, 2.2, 1.2];
 
 export interface Evening {
   minutes: number; exposure: number;

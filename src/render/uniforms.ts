@@ -24,7 +24,7 @@ const luma = (v: number[]) => v[0] * 0.3 + v[1] * 0.6 + v[2] * 0.1;
 export function applyEvening(e: Evening) {
   U.uMinutes.value = e.minutes; U.uExposure.value = e.exposure; lutTex.needsUpdate = true;
   U.uCloudDark.value.fromArray(e.cloudDark); U.uCloudLit.value.fromArray(e.cloudLit); U.uHaze.value.fromArray(e.haze); U.uWindow.value = e.windowFrac;
-  e.bases.forEach((b, i) => { U.uBase.value[i].fromArray(b); if (i < 3) U.uBase.value[i].multiplyScalar(SKY_GAIN); });
+  e.bases.forEach((b, i) => { const v = U.uBase.value[i].fromArray(b); if (i < 3) { const g = luma(b); v.lerp(new THREE.Vector3(g, g, g), 0.3).multiplyScalar(SKY_GAIN); } });
   const on = (i: number, k: number, full: number[]) => luma(e.bases[i]) / luma(full) / GAIN[k], g = U.uGlow.value;
   g[0] = 1; g[1] = on(4, 1, [1, 0.716, 0.392]); g[2] = on(5, 2, [1, 0.376, 0.107]); g[3] = on(6, 3, [0.212, 0.672, 0.323]); g[4] = on(7, 4, [1, 0.745, 0.434]); g[5] = 1; g[6] = 1; g[7] = 1;
 }
