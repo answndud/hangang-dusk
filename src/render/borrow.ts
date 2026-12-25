@@ -49,13 +49,15 @@ export function borrow(p: Part, a: number, b: number, src: Lit[], out: Bake, rea
 }
 /** loadStatic이 채워 두는 문틀 둘레의 구운 정점 (현장 좌표) */
 export const doorway: Lit[] = [];
+/** 본 빛이 오면 다시 할 일. 미리보기로 열었을 때만 채운다 (assemble.ts의 relight) */
+export const redo: { on: boolean; doors: (() => void)[] } = { on: false, doors: [] };
 /** 자동문 문짝: 닫혀 있을 때의 자리에서 문틀의 빛을 빌린다. 형태는 문짝 로컬 좌표 그대로 둔다 */
 export function doorMeshes(g: Geo, x: number, z: number): THREE.Mesh[] {
   const c = Math.cos(STORE.rot),
     s = Math.sin(STORE.rot);
   return [...g.parts].map(([k, p]) => {
     const n = p.pos.length / 3;
-    let bake: Bake | undefined;
+    let bake: Bake | undefined, again: (() => void) | undefined;
     if (!UNLIT.has(k)) {
       const w: Part = { ...p, pos: [], nor: [] };
       for (let i = 0; i < n; i++) {
@@ -67,9 +69,17 @@ export function doorMeshes(g: Geo, x: number, z: number): THREE.Mesh[] {
         w.nor.push(u * c + v * s, p.nor[i * 3 + 1], -u * s + v * c);
       }
       bake = [new Uint8Array(n * 4).fill(90), new Uint8Array(n * 4)];
-      borrow(w, 0, n, doorway, bake, 0.25);
+      const to = bake,
+        src = [...doorway];
+      again = () => borrow(w, 0, n, src, to, 0.25);
+      again();
     }
     const m = new THREE.Mesh(toBuffer(p, bake, layout(p, 1, false).index), materialOf(k));
+    if (redo.on && again)
+      redo.doors.push(() => {
+        again();
+        for (const a of ['bk0', 'bk1']) m.geometry.getAttribute(a).needsUpdate = true;
+      });
     m.frustumCulled = false;
     if (k === 'glass') m.renderOrder = 5;
     m.matrixAutoUpdate = false;

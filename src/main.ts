@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { onDownload } from './core/assets';
+import { lightLater, onDownload } from './core/assets';
 import { GraphicsError, breathe, downloaded, failed, opened } from './core/boot';
 import { type Params, params, parseParams } from './core/params';
 import { Viewpoint } from './core/viewpoint';
@@ -73,7 +73,7 @@ async function start() {
     setSignTexture(t.signs, t.goods);
   }
   await breathe(0.12);
-  const { group, ground: raw, look: lookStatic } = await loadStatic();
+  const { group, ground: raw, look: lookStatic, relight } = await loadStatic();
   await breathe(0.5);
   const steam = createSteam(),
     far = createFar(),
@@ -207,7 +207,8 @@ async function start() {
   await breathe(0.72);
   resize();
   applyEvening(evening(15, lutData));
-  captureRoom(renderer, scene, eye, U.uSiteInv.value, site.matrixWorld, group, lookStatic);
+  const room = () => captureRoom(renderer, scene, eye, U.uSiteInv.value, site.matrixWorld, group, lookStatic);
+  room();
   if (!params.still) {
     // 시작하기 전에 셰이더를 모두 준비하고, 네 방향을 한 번씩 그려 텍스처와 버퍼도 올려 둔다. 걷다가 처음 보는 곳에서 멈추지 않게 한다
     await breathe(0.76);
@@ -227,7 +228,13 @@ async function start() {
     resize();
     if (params.still) still(params);
   });
-  const w = window as unknown as { __ready: boolean; __show: (s: string) => void; __state: () => unknown; __scale: (k: number) => void };
+  const w = window as unknown as {
+    __ready: boolean;
+    __show: (s: string) => void;
+    __state: () => unknown;
+    __scale: (k: number) => void;
+    __full: boolean;
+  };
   w.__scale = rescale;
   w.__show = (s) => {
     still(parseParams(s));
@@ -265,6 +272,44 @@ async function start() {
     still(params);
     return;
   }
+
+  /** 미리보기로 열었으면 본 빛이 오는 대로 바꾼다. 걷는 중에 멈칫하지 않게 한 장에 몇 ms씩만 한다 */
+  const brighten = async (swap: NonNullable<typeof relight>) => {
+    let spent = 0;
+    const { ground: fresh, steps } = swap(await lightLater()),
+      next = () =>
+        new Promise<void>((ok) => {
+          const t = setTimeout(ok, 200); // 가려진 탭에서는 그리기가 오지 않는다
+          requestAnimationFrame(() => {
+            clearTimeout(t);
+            ok();
+          });
+        });
+    for (const s of steps) {
+      const t = performance.now();
+      s();
+      if ((spent += performance.now() - t) < 4) continue;
+      spent = 0;
+      await next();
+    }
+    for (const [i, r] of fresh.entries()) {
+      await next();
+      lightMaps(r, i).forEach((t, k) => {
+        maps[i][k].image.data = t.image.data;
+        maps[i][k].needsUpdate = true;
+      });
+    }
+    await next();
+    // 매장 그림은 처음 찍을 때와 같은 조건(바깥에서, 15분)으로 다시 찍는다
+    portal.inside = false;
+    ROOM.uShop.value = 0;
+    applyEvening(evening(15, lutData));
+    room();
+    shown = -1;
+    w.__full = true;
+  };
+  w.__full = !relight;
+  if (relight) void brighten(relight);
 
   const fixed = params.view !== null || params.time !== null || params.train !== null || params.cam !== null;
   const walker = new Walker(view, renderer.domElement, () => ui.wake()),

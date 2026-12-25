@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "bake": "node tools/bake/run.mjs",
+    "preview:light": "node tools/bake/run.mjs preview",
     "clerk": "node tools/bake/run.mjs clerk",
     "capture": "node tools/capture.mjs",
     "typecheck": "tsc --noEmit",

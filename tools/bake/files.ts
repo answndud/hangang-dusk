@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { plane, unplane } from '../../src/render/planes';
+import { shrink } from '../../src/render/preview';
 
 export const DIR = 'assets/bake';
 export interface Head {
@@ -32,10 +33,17 @@ export function readLight(): Map<string, Uint8Array> {
   }
   return out;
 }
+export const writePreview = (all: Uint8Array, parts: Head['parts']) =>
+  writeFileSync(`${DIR}/preview.bin`, gzipSync(shrink(all, parts), { level: 9 }));
 export function writeLight(parts: Map<string, Uint8Array>, signature: string, rays: number): number {
   mkdirSync(DIR, { recursive: true });
-  const bin = gzipSync(Buffer.concat([...parts.values()].map(plane)), { level: 9 });
+  const all = Buffer.concat([...parts.values()].map(plane)),
+    bin = gzipSync(all, { level: 9 });
   writeFileSync(`${DIR}/light.bin`, bin);
+  writePreview(
+    all,
+    [...parts].map(([key, v]) => ({ key, bytes: v.length })),
+  );
   writeFileSync(
     `${DIR}/light.json`,
     JSON.stringify({ signature, rays, parts: [...parts].map(([key, v]) => ({ key, bytes: v.length })) } satisfies Head),

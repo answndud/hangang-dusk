@@ -1,7 +1,7 @@
 /** Geo와 구운 빛을 화면에 올릴 메시로 바꾼다. */
 import * as THREE from 'three';
 import head from '../../assets/bake/light.json';
-import { takeBaked } from '../core/assets';
+import { complete, takeBaked } from '../core/assets';
 import { forgetClerk, setClerk } from '../world/clerk';
 import { Geo, type MatKey, type Part } from '../world/geo';
 import { nearGoods } from '../world/goods';
@@ -9,9 +9,11 @@ import { STORE, toStore } from '../world/layout';
 import { FAR_RANGES } from '../world/site';
 import { UNLIT, signature, staticChunks } from '../world/static';
 import { Chunked, type Eye, Sorted, layout } from './batch';
-import { type Lit, borrow, doorway } from './borrow';
+import { type Lit, borrow, doorway, redo } from './borrow';
 import { glassMaterial, glowMaterial, solidMaterial } from './materials';
 import { split } from './planes';
+import { expand } from './preview';
+import { texturesLater } from './textures';
 
 const mats = new Map<MatKey, THREE.Material>();
 export const materialOf = (k: MatKey) => {
@@ -70,16 +72,49 @@ function join(list: { p: Part; x: number; bake?: Bake }[]): { p: Part; bake?: Ba
   }
   return { p: out, bake: [a, b] };
 }
-export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8Array[]; look: (eye: Eye, near?: boolean) => void }> {
-  const [clerk, bin] = await Promise.all([takeBaked('clerk'), takeBaked('light')]);
-  setClerk(clerk);
-  const chunks = staticChunks(),
-    raw = new Map<string, Uint8Array>();
+/** 이어 붙인 뒤의 빛을 원래 덩어리들의 빛에서 다시 옮긴다 */
+function refill(g: THREE.BufferGeometry, list: Bake[]) {
+  (['bk0', 'bk1'] as const).forEach((name, i) => {
+    const a = g.getAttribute(name) as THREE.BufferAttribute;
+    let o = 0;
+    for (const b of list) {
+      if (b[i] !== a.array) (a.array as Uint8Array).set(b[i], o);
+      o += b[i].length;
+    }
+    a.needsUpdate = true;
+  });
+}
+export interface Static {
+  group: THREE.Group;
+  ground: Uint8Array[];
+  look: (eye: Eye, near?: boolean) => void;
+  /** 미리보기로 열었을 때만 있다. 본 빛으로 바꾸는 일을 잘게 나눈 목록과 새 바닥 빛을 준다 */
+  relight?: (bin: ArrayBuffer) => { ground: Uint8Array[]; steps: (() => void)[] };
+}
+const slices = (bin: ArrayBuffer) => {
+  const raw = new Map<string, Uint8Array>();
   let o = 0;
   for (const p of head.parts) {
     raw.set(p.key, new Uint8Array(bin, o, p.bytes));
     o += p.bytes;
   }
+  return raw;
+};
+export async function loadStatic(): Promise<Static> {
+  const full = await complete();
+  if (!full) texturesLater();
+  const [clerk, bin] = await Promise.all([
+    takeBaked('clerk'),
+    full ? takeBaked('light') : takeBaked('preview').then((b) => expand(new Uint8Array(b), head.parts).buffer),
+  ]);
+  redo.on = !full;
+  redo.doors.length = 0;
+  const lit: { key: string; bake: Bake }[] = [],
+    lend: (() => void)[] = [],
+    fill: (() => void)[] = [];
+  setClerk(clerk);
+  const chunks = staticChunks(),
+    raw = slices(bin);
   if (signature(chunks) !== head.signature) console.warn('형태가 바뀐 뒤 빛을 다시 굽지 않았습니다. npm run bake 를 실행하세요.');
   // 어디서나 그리는 것, 매장 가까이에서만 그리는 것, 그 밖에서만 그리는 것을 따로 묶는다
   type One = { p: Part; x: number; bake?: Bake };
@@ -111,6 +146,7 @@ export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8A
           : r?.length === n * 8
             ? split(r)
             : [new Uint8Array(n * 4).fill(90), new Uint8Array(n * 4)];
+      if (!full && bake && r) lit.push({ key: `${c.name}/${k}`, bake });
       if (c.name === 'goods' && bake) goods.set(k, { p, bake });
       if (c.name === 'store' && k === 'metal' && bake)
         for (let i = 0; i < n; i++) {
@@ -125,6 +161,7 @@ export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8A
       else {
         const l = layout(p, BOOST[k] ?? 1, false),
           g = toBuffer(p, bake, l.index);
+        if (!full && bake) fill.push(() => refill(g, [bake]));
         for (const z of c.z) add(g, k, l.cells, c.x, z, 'all');
       } // 다리 경간: 형태 하나를 여러 자리에
     }
@@ -143,18 +180,51 @@ export async function loadStatic(): Promise<{ group: THREE.Group; ground: Uint8A
     }
     ranges.forEach((m, i) => {
       const src: Lit[] = [...FAR_RANGES[i]].map(([k, [from, to]]) => ({ ...goods.get(k)!, from, to }));
-      for (const [k, [a, b]] of m) borrow(g.parts.get(k)!, a, b, src, bakes.get(k)!, 0.04);
+      for (const [k, [a, b]] of m) {
+        const run = () => borrow(g.parts.get(k)!, a, b, src, bakes.get(k)!, 0.04);
+        run();
+        if (!full) lend.push(run);
+      }
     });
     for (const [k, p] of g.parts) put('near', k, { p, x: 0, bake: bakes.get(k) });
   }
   for (const to of ['all', 'near', 'far'] as const)
     for (const [k, list] of single[to]) {
       const { p, bake } = join(list),
-        l = layout(p, BOOST[k] ?? 1, true);
-      add(toBuffer(p, bake, l.index), k, l.cells, 0, 0, to);
+        l = layout(p, BOOST[k] ?? 1, true),
+        g = toBuffer(p, bake, l.index);
+      if (!full && bake) {
+        const parts = list.map((o) => o.bake!);
+        fill.push(() => refill(g, parts));
+      }
+      add(g, k, l.cells, 0, 0, to);
     }
   forgetClerk();
-  return { group, ground: GROUND_KEYS.map((k) => raw.get(k)!), look: looker(all) };
+  return {
+    group,
+    ground: GROUND_KEYS.map((k) => raw.get(k)!),
+    look: looker(all),
+    relight: full ? undefined : relighter(lit, lend, fill),
+  };
+}
+/** 순서가 중요하다: 덩어리의 빛 → 그 빛을 빌리는 상품과 문 → 이어 붙인 메시. 형태의 원본은 다 바꾸면 함께 놓아준다 */
+function relighter(lit: { key: string; bake: Bake }[], lend: (() => void)[], fill: (() => void)[]) {
+  return (bin: ArrayBuffer) => {
+    const raw = slices(bin);
+    return {
+      ground: GROUND_KEYS.map((k) => raw.get(k)!),
+      steps: [
+        ...lit.map(
+          ({ key, bake }) =>
+            () =>
+              split(raw.get(key)!).forEach((v, i) => bake[i].set(v)),
+        ),
+        ...lend,
+        ...redo.doors.splice(0),
+        ...fill,
+      ],
+    };
+  };
 }
 /** near: 매장 상품을 자세한 모양으로 그릴지. 만드는 데 쓴 원본을 붙잡지 않도록 따로 둔다 */
 function looker(all: Record<'all' | 'near' | 'far', Chunked[]>) {
