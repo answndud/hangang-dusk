@@ -29,6 +29,7 @@ vec3 roomRef(vec3 q, vec3 r, vec3 siteR, float lod){
 
 /** 재질들이 함께 쓰는 값 */
 export const ROOM = { tRoom: { value: null as THREE.Texture | null }, uShop: { value: 0 }, uEyeIn: { value: new THREE.Vector3() } };
+let last: THREE.WebGLCubeRenderTarget | null = null;
 export function captureRoom(
   r: THREE.WebGLRenderer,
   scene: THREE.Scene,
@@ -39,12 +40,14 @@ export function captureRoom(
   look: (e: Eye) => void,
   size = 256,
 ) {
-  const rt = new THREE.WebGLCubeRenderTarget(size, {
+  last?.dispose();
+  ROOM.tRoom.value = null; // 다시 찍을 때 지난 그림이 비치지 않게 한다
+  const rt = (last = new THREE.WebGLCubeRenderTarget(size, {
       type: THREE.HalfFloatType,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
-    }),
+    })),
     cube = new THREE.CubeCamera(0.05, 12, rt);
   cube.coordinateSystem = r.coordinateSystem;
   cube.updateCoordinateSystem();

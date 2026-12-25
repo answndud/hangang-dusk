@@ -1,11 +1,28 @@
 import * as THREE from 'three';
-import { pictures } from '../core/assets';
+import { pictureLater, pictures } from '../core/assets';
 import { rng, tileFbm } from '../core/rng';
 
 const cache = new Map<string, THREE.Texture>(),
   pending: Promise<unknown>[] = [];
 /** 지금까지 쓰겠다고 한 그림이 모두 올라갈 준비가 되면 끝난다 */
 export const texturesReady = () => Promise.all(pending);
+/** 그림이 오기 전에 대신 쓰는 평균색. 법선(_n)은 평평하게 둔다 */
+const PLAIN: Record<string, [number, number, number]> = {
+  asphalt_d: [91, 90, 85],
+  bark_d: [66, 54, 42],
+  bark_r: [194, 194, 194],
+  floor_d: [86, 87, 84],
+  floor_r: [138, 138, 138],
+  planks_d: [80, 68, 58],
+  planks_r: [188, 188, 188],
+  wall_d: [141, 134, 112],
+  wall_r: [189, 189, 189],
+};
+let later = false;
+/** 그림을 기다리지 않고 평균색으로 시작한다. tex()를 처음 부르기 전에 정한다 */
+export const texturesLater = () => {
+  later = true;
+};
 /** 재질 그림. 같은 그림을 여러 재질이 써도 GPU에는 한 번만 올린다 */
 export function tex(name: string, srgb = false): THREE.Texture {
   const old = cache.get(name);
@@ -15,6 +32,16 @@ export function tex(name: string, srgb = false): THREE.Texture {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (later) {
+    t.image = new ImageData(new Uint8ClampedArray([...(PLAIN[name] ?? [128, 128, 255]), 255]), 1, 1);
+    t.needsUpdate = true;
+    void pictureLater(name).then((v) => {
+      t.dispose(); // 크기가 달라지므로 GPU의 자리를 새로 잡는다
+      t.image = v;
+      t.needsUpdate = true;
+    });
+    return t;
+  }
   const img = pictures.get(name);
   if (!img) throw new Error(`없는 그림: ${name}`);
   pending.push(
