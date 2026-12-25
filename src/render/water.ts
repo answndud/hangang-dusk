@@ -7,11 +7,14 @@ import { U } from './uniforms';
 export function createWater(mirror: Mirror, waves: THREE.Texture, taps: number): THREE.Mesh {
   // 가까운 곳은 촘촘할 필요가 없다. 평면 하나에 물결은 셰이더로 준다.
   const g = new THREE.PlaneGeometry(7000, 1400).rotateX(-Math.PI / 2).translate(-800, WATER_Y, SHORE.edgeZ + 700);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    name: 'water', defines: { TAPS: taps },
-    uniforms: { ...U, ...mirror.uniforms, uSite: { value: new THREE.Matrix4().makeRotationY(SITE_ROT) }, tWave: { value: waves } },
-    vertexShader: `${SITE_VERT} varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `${COMMON}${MIRROR_GLSL}
+  const m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      name: 'water',
+      defines: { TAPS: taps },
+      uniforms: { ...U, ...mirror.uniforms, uSite: { value: new THREE.Matrix4().makeRotationY(SITE_ROT) }, tWave: { value: waves } },
+      vertexShader: `${SITE_VERT} varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `${COMMON}${MIRROR_GLSL}
     varying vec3 vP; uniform sampler2D tWave;
     // 한 겹: 평균 기울기와, 멀어서 보이지 않게 된 잔물결의 세기(분산)
     void layer(vec2 uv, float a, inout vec2 s, inout float var){ vec3 t=texture2D(tWave,uv).xyz; s+=t.xy*a; var+=max(t.z-dot(t.xy,t.xy),0.)*a*a; }
@@ -34,7 +37,8 @@ export function createWater(mirror: Mirror, waves: THREE.Texture, taps: number):
       vec3 c=refl*F*vec3(.57,.75,.95); c=body*(1.-F)+mix(c,dot(c,vec3(.2126,.7152,.0722))*vec3(.92,1.,1.55),.45*smoothstep(-.55,-.1,(c.b-c.r)/max(max(c.r,c.b),1e-4))); // 하늘빛만 눌러 준다. 등불의 주황은 그대로
       gl_FragColor=vec4(haze(c,ds),ds);
     }`,
-  }));
+    }),
+  );
   m.name = 'water';
   return m;
 }

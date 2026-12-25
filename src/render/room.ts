@@ -8,7 +8,10 @@ import type { Eye } from './batch';
 import { U } from './uniforms';
 
 const AT = [-0.4, 1.75, 1.55] as const; // 찍는 자리 (편의점 로컬): 앞 통로 가운데
-const n = (v: number) => v.toFixed(4), v3 = (a: readonly number[]) => `vec3(${a.map(n).join(',')})`, c = Math.cos(STORE.rot), s = Math.sin(STORE.rot);
+const n = (v: number) => v.toFixed(4),
+  v3 = (a: readonly number[]) => `vec3(${a.map(n).join(',')})`,
+  c = Math.cos(STORE.rot),
+  s = Math.sin(STORE.rot);
 export const ROOM_GLSL = /* glsl */ `
 uniform samplerCube tRoom; uniform float uShop; uniform vec3 uEyeIn;
 const vec3 RM0=${v3([SHOP.x0, SHOP.floor, SHOP.z0])}, RM1=${v3([SHOP.x1, SHOP.ceil, SHOP.z1])};
@@ -26,13 +29,70 @@ vec3 roomRef(vec3 q, vec3 r, vec3 siteR, float lod){
 
 /** 재질들이 함께 쓰는 값 */
 export const ROOM = { tRoom: { value: null as THREE.Texture | null }, uShop: { value: 0 }, uEyeIn: { value: new THREE.Vector3() } };
-export function captureRoom(r: THREE.WebGLRenderer, scene: THREE.Scene, eye: Eye, siteInv: THREE.Matrix4, site: THREE.Matrix4, keep: THREE.Object3D, look: (e: Eye) => void, size = 256) {
-  const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), cube = new THREE.CubeCamera(0.05, 12, rt);
-  cube.coordinateSystem = r.coordinateSystem; cube.updateCoordinateSystem(); const p = new THREE.Vector3(STORE.x + AT[0] * c + AT[2] * s, AT[1], STORE.z - AT[0] * s + AT[2] * c), was = U.uCam.value.clone(); U.uCam.value.copy(p);
-  cube.position.copy(p).applyMatrix4(site); cube.rotation.y = SITE_ROT + STORE.rot; cube.updateMatrixWorld(true);
-  const bases = U.uBase.value.map((v) => v.clone()), shown: THREE.Object3D[] = []; U.uBase.value.forEach((v, i) => { if (i !== 3) v.set(0, 0, 0); }); U.uLite.value = 1;
-  const walk = (o: THREE.Object3D) => { for (const k of o.children) { if (k === keep) continue; let has = false; k.traverse((q) => { has ||= q === keep; }); if (has) walk(k); else if (k.visible) { k.visible = false; shown.push(k); } } }; walk(scene);
-  const old = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); r.setClearColor(0x000000, 1); rt.texture.generateMipmaps = false;
-  cube.children.forEach((k, i) => { const cam = k as THREE.PerspectiveCamera; if (i === 5) rt.texture.generateMipmaps = true; look(eye.set(cam, size, 0.8, siteInv, site)); r.setRenderTarget(rt, i); r.clear(); r.render(scene, cam); });
-  r.setRenderTarget(old); r.setClearColor(col, al); for (const o of shown) o.visible = true; U.uBase.value.forEach((v, i) => v.copy(bases[i])); U.uLite.value = 0; U.uCam.value.copy(was); ROOM.tRoom.value = rt.texture;
+export function captureRoom(
+  r: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  eye: Eye,
+  siteInv: THREE.Matrix4,
+  site: THREE.Matrix4,
+  keep: THREE.Object3D,
+  look: (e: Eye) => void,
+  size = 256,
+) {
+  const rt = new THREE.WebGLCubeRenderTarget(size, {
+      type: THREE.HalfFloatType,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+    }),
+    cube = new THREE.CubeCamera(0.05, 12, rt);
+  cube.coordinateSystem = r.coordinateSystem;
+  cube.updateCoordinateSystem();
+  const p = new THREE.Vector3(STORE.x + AT[0] * c + AT[2] * s, AT[1], STORE.z - AT[0] * s + AT[2] * c),
+    was = U.uCam.value.clone();
+  U.uCam.value.copy(p);
+  cube.position.copy(p).applyMatrix4(site);
+  cube.rotation.y = SITE_ROT + STORE.rot;
+  cube.updateMatrixWorld(true);
+  const bases = U.uBase.value.map((v) => v.clone()),
+    shown: THREE.Object3D[] = [];
+  U.uBase.value.forEach((v, i) => {
+    if (i !== 3) v.set(0, 0, 0);
+  });
+  U.uLite.value = 1;
+  const walk = (o: THREE.Object3D) => {
+    for (const k of o.children) {
+      if (k === keep) continue;
+      let has = false;
+      k.traverse((q) => {
+        has ||= q === keep;
+      });
+      if (has) walk(k);
+      else if (k.visible) {
+        k.visible = false;
+        shown.push(k);
+      }
+    }
+  };
+  walk(scene);
+  const old = r.getRenderTarget(),
+    col = r.getClearColor(new THREE.Color()),
+    al = r.getClearAlpha();
+  r.setClearColor(0x000000, 1);
+  rt.texture.generateMipmaps = false;
+  cube.children.forEach((k, i) => {
+    const cam = k as THREE.PerspectiveCamera;
+    if (i === 5) rt.texture.generateMipmaps = true;
+    look(eye.set(cam, size, 0.8, siteInv, site));
+    r.setRenderTarget(rt, i);
+    r.clear();
+    r.render(scene, cam);
+  });
+  r.setRenderTarget(old);
+  r.setClearColor(col, al);
+  for (const o of shown) o.visible = true;
+  U.uBase.value.forEach((v, i) => v.copy(bases[i]));
+  U.uLite.value = 0;
+  U.uCam.value.copy(was);
+  ROOM.tRoom.value = rt.texture;
 }

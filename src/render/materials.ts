@@ -111,7 +111,27 @@ void main(){
   gl_FragColor=vec4(haze(c,dist),dist);
 }`;
 
-interface Def { map?: string; avg?: number; scale?: number; bump?: number; rough: number; roughMap?: [number, number]; metal?: number; grime?: number; detail?: number; formwork?: boolean; sway?: boolean; turn?: boolean; sign?: boolean; matte?: boolean; turf?: boolean; ribs?: boolean; tiles?: boolean; body?: boolean; double?: boolean }
+interface Def {
+  map?: string;
+  avg?: number;
+  scale?: number;
+  bump?: number;
+  rough: number;
+  roughMap?: [number, number];
+  metal?: number;
+  grime?: number;
+  detail?: number;
+  formwork?: boolean;
+  sway?: boolean;
+  turn?: boolean;
+  sign?: boolean;
+  matte?: boolean;
+  turf?: boolean;
+  ribs?: boolean;
+  tiles?: boolean;
+  body?: boolean;
+  double?: boolean;
+}
 const DEFS: Partial<Record<MatKey, Def>> = {
   steel: { map: 'floor', avg: 0x565654, scale: 0.45, bump: 0.25, rough: 0.48, roughMap: [0, 0.25], metal: 0.1, grime: 0.3, detail: 0.4 },
   conc: { map: 'wall', avg: 0x8d8570, scale: 0.4, bump: 0.8, rough: 0.8, roughMap: [0, 0.3], grime: 0.6, detail: 0.8, formwork: true },
@@ -131,20 +151,39 @@ const DEFS: Partial<Record<MatKey, Def>> = {
   sign: { rough: 0.4, grime: 0.06, sign: true },
   goods: { rough: 0.3, sign: true },
 };
-const cache = new Map<string, THREE.Texture>();
-const load = (f: string, srgb: boolean) => { let t = cache.get(f); if (!t) cache.set(f, (t = tex(f, srgb))); return t; };
 
-let signTex: THREE.Texture | null = null, goodsTex: THREE.Texture | null = null;
+let signTex: THREE.Texture | null = null,
+  goodsTex: THREE.Texture | null = null;
 /** 간판 그림은 글꼴을 읽은 뒤에 만들어지므로 재질보다 먼저 넣어 준다 */
-export const setSignTexture = (t: THREE.Texture, goods: THREE.Texture) => { signTex = t; goodsTex = goods; };
+export const setSignTexture = (t: THREE.Texture, goods: THREE.Texture) => {
+  signTex = t;
+  goodsTex = goods;
+};
 
 export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
-  const d = DEFS[k]!, u: Record<string, THREE.IUniform> = {
-    ...U, ...ROOM, uScale: { value: d.scale ?? 1 }, uBump: { value: d.bump ?? 0 }, uRough: { value: d.rough }, uMetal: { value: d.metal ?? 0 }, uGrime: { value: d.grime ?? 0 }, uDetail: { value: d.detail ?? 0 },
-    uRoughMap: { value: new THREE.Vector2(...(d.roughMap ?? [0, 0])) }, uAvg: { value: new THREE.Vector3(...new THREE.Color(d.avg ?? 0xffffff).toArray()) }, tD: { value: null }, tN: { value: null }, tR: { value: null },
-  };
+  const d = DEFS[k]!,
+    u: Record<string, THREE.IUniform> = {
+      ...U,
+      ...ROOM,
+      uScale: { value: d.scale ?? 1 },
+      uBump: { value: d.bump ?? 0 },
+      uRough: { value: d.rough },
+      uMetal: { value: d.metal ?? 0 },
+      uGrime: { value: d.grime ?? 0 },
+      uDetail: { value: d.detail ?? 0 },
+      uRoughMap: { value: new THREE.Vector2(...(d.roughMap ?? [0, 0])) },
+      uAvg: { value: new THREE.Vector3(...new THREE.Color(d.avg ?? 0xffffff).toArray()) },
+      tD: { value: null },
+      tN: { value: null },
+      tR: { value: null },
+    };
   const defines: Record<string, number> = {};
-  if (d.map) { defines.MAPPED = 1; u.tD.value = load(d.map + '_d', true); u.tN.value = load(d.map + '_n', false); u.tR.value = load(d.map + '_r', false); }
+  if (d.map) {
+    defines.MAPPED = 1;
+    u.tD.value = tex(d.map + '_d', true);
+    u.tN.value = tex(d.map + '_n');
+    u.tR.value = tex(d.map + '_r');
+  }
   if (d.formwork) defines.FORMWORK = 1;
   if (d.turn) defines.TURN = 1;
   if (d.tiles) defines.TILES = 1;
@@ -153,29 +192,50 @@ export function solidMaterial(k: MatKey): THREE.ShaderMaterial {
   if (d.body) defines.BODY = 1;
   if (d.turf) defines.TURF = 1;
   if (d.sway) defines.SWAY = 1;
-  if (d.sign) { defines.SIGN = 1; u.tD.value = k === 'goods' ? goodsTex : signTex; }
-  return new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT, fragmentShader: FRAG, side: d.double ? THREE.DoubleSide : THREE.FrontSide, name: k });
+  if (d.sign) {
+    defines.SIGN = 1;
+    u.tD.value = k === 'goods' ? goodsTex : signTex;
+  }
+  return new THREE.ShaderMaterial({
+    uniforms: u,
+    defines,
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    side: d.double ? THREE.DoubleSide : THREE.FrontSide,
+    name: k,
+  });
 }
 
 /** 발광체. uv.x=묶음, uv.y=세기 */
-export const glowMaterial = () => new THREE.ShaderMaterial({
-  uniforms: { ...U }, name: 'glow',
-  vertexShader: `${SITE_VERT} attribute vec3 aCol; varying vec3 vP; centroid varying vec3 vC; centroid varying vec2 vG; void main(){ mat4 m=modelMatrix;
+export const glowMaterial = () =>
+  new THREE.ShaderMaterial({
+    uniforms: { ...U },
+    name: 'glow',
+    vertexShader: `${SITE_VERT} attribute vec3 aCol; varying vec3 vP; centroid varying vec3 vC; centroid varying vec2 vG; void main(){ mat4 m=modelMatrix;
     #ifdef USE_INSTANCING
       m=m*instanceMatrix;
     #endif
     vec4 w=m*vec4(position,1.); vC=aCol; vP=(uSiteInv*w).xyz; vG=uv; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `${COMMON} varying vec3 vP; centroid varying vec3 vC; centroid varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=clamp(vC,0.,1.)*(clamp(vG.y,0.,16.)*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
-});
+    fragmentShader: `${COMMON} varying vec3 vP; centroid varying vec3 vC; centroid varying vec2 vG; void main(){ float d=length(uCam-vP); int g=int(vG.x+.5); vec3 c=clamp(vC,0.,1.)*(clamp(vG.y,0.,16.)*uGlow[g]+.03); gl_FragColor=vec4(haze(c,d*.6),d); }`,
+  });
 /**
  * 유리. 바깥쪽에서 보면 하늘이, 매장 안쪽에서 보면 매장이 옅게 비친다.
  * 빗방울은 비를 맞은 바깥 유리에만, 가까이서만 하나씩 보인다. 방울 속에는 바깥이 거꾸로 맺혀 위가 어둡고 아래가 밝다.
  */
-export const glassMaterial = () => new THREE.ShaderMaterial({
-  uniforms: { ...U, ...ROOM }, name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  vertexShader: `${SITE_VERT} varying vec3 vP, vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `${COMMON}${ROOM_GLSL} varying vec3 vP, vN;
+export const glassMaterial = () =>
+  new THREE.ShaderMaterial({
+    uniforms: { ...U, ...ROOM },
+    name: 'glass',
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+    vertexShader: `${SITE_VERT} varying vec3 vP, vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=(uSiteInv*w).xyz; vN=mat3(uSiteInv)*mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `${COMMON}${ROOM_GLSL} varying vec3 vP, vN;
     /** 방울 하나: xy는 방울 안의 자리, z는 덮은 정도 */
     vec3 bead(vec2 p, float cell, float size, float keep, float px){ vec2 id=floor(p/cell), h=hash22(id+3.1), k=hash22(id*1.7+9.); float r=size*(.35+.65*h.x*h.x); vec2 c=(id+.5+(k-.5)*(1.-2.2*size/cell))*cell, d=(p-c)*vec2(1.,.86+.1*k.y)/r; return vec3(d,step(h.y,keep)*clamp((1.-length(d))*r/px+.5,0.,1.)); }
     void main(){ vec3 to=uCam-vP; float dist=length(to); vec3 V=to/dist, N=normalize(vN); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); float F=.05+.95*fres(dot(N,V));
@@ -190,4 +250,4 @@ export const glassMaterial = () => new THREE.ShaderMaterial({
       float m=b.z*close; if(m>.002){ float up=b.y*.5+.5, rim=smoothstep(.62,1.,length(b.xy)); vec3 sky=skyRough(normalize(vec3(-V.x,.18+.3*(1.-up),-V.z)),.1), low=uHaze*.10+uBase[3]*(shop?.010:.05); // 거꾸로 맺힌 바깥
         vec3 inb=mix(sky*.85,low,smoothstep(.28,.72,up))*(1.-.55*rim)+uBase[3]*.045*smoothstep(.34,.12,length(b.xy-vec2(-.3,.42))); float o=m*.62; col=mix(col,inb*o+col*(1.-o),1.); a=a+(1.-a)*o; } }
     gl_FragColor=vec4(col,clamp(a,0.,1.)); }`,
-});
+  });

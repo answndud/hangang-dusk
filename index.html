@@ -7,18 +7,26 @@
 <style>
 :root{--ink:#eef0fb;--night:#182444}
 html,body{margin:0;height:100%;background:var(--night);overflow:hidden;color:var(--ink);font:500 15px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
-canvas{display:block;position:fixed;inset:0}
+canvas{display:block;position:fixed;inset:0;touch-action:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:6px 10px;cursor:pointer;border-radius:4px}
 button:focus-visible,input:focus-visible{outline:2px solid #ffd9a0;outline-offset:3px}
 #fade{position:fixed;inset:0;background:#070a16;opacity:0;pointer-events:none}
-#start{position:fixed;left:clamp(20px,5vw,72px);top:clamp(20px,6vh,64px);max-width:20em;text-shadow:0 1px 14px #18244499}
+canvas{opacity:0;transition:opacity .9s}
+.open canvas{opacity:1}
+/* 여는 동안의 하늘: 해가 지고 15분 뒤의 색 (time/evening.ts) */
+body{background:linear-gradient(to top,#f6cdbf,#edc9d3 16%,#d8ccf5 38%,#9aa8f3 72%,#8499f1)}
+#start{position:fixed;inset:0;padding:clamp(24px,8vh,84px) clamp(22px,6vw,88px);overflow-y:auto;background:linear-gradient(90deg,#141a3cd9,#141a3cc7 26em,#141a3c00 52em)}
 #start[hidden]{display:none}
-#start h1{font-size:clamp(24px,2.6vw,36px);line-height:1.25;font-weight:700;margin:0 0 14px;word-break:keep-all}
-#start dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:0 0 20px;font-size:14px}
+#start>*{max-width:23em}
+#start h1{font-size:clamp(28px,3vw,42px);line-height:1.25;letter-spacing:-.01em;font-weight:700;margin:0 0 .35em;max-width:9em;word-break:keep-all}
+#start p{margin:0 0 26px;word-break:keep-all}
+#start dl{display:grid;grid-template-columns:auto 1fr;gap:7px 20px;margin:0 0 30px;word-break:keep-all}
 #start dt{font-weight:700}#start dd{margin:0}
-#go{background:#f6cdbf;color:#2a2138;font-weight:700;padding:10px 22px;text-shadow:none}
+#go{position:relative;min-width:11.5em;background:#f6cdbf;color:#2a2138;font-weight:700;padding:12px 24px;text-align:center;font-variant-numeric:tabular-nums}
 #go:hover{background:#ffdccf}
-#go:disabled{background:#8d86a8;cursor:default}
+#go:disabled{color:var(--ink);cursor:progress;background:linear-gradient(#f6cdbf,#f6cdbf) 0 100%/var(--p,0%) 3px no-repeat,#ffffff26}
+#note{display:none}[data-state=error] #note{display:block}[data-state=error] :is(dl,.touch-only,.lead){display:none!important}
+.touch-only,.touch #start dl{display:none}.touch .touch-only{display:block}
 #bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(760px,calc(100vw - 40px));display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .5s;text-shadow:0 1px 6px #0b1022cc;font-size:13px;white-space:nowrap}
 #bar.on{opacity:1;pointer-events:auto}
 #play,#label{min-width:5.6em}#label{font-variant-numeric:tabular-nums}
@@ -30,20 +38,36 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffd9a0;outline-offse
 #quality,#sound{display:flex}#quality button,#sound button{opacity:.62;padding:6px 7px}#quality button[aria-pressed=true],#sound button[aria-pressed=true]{opacity:1;font-weight:700}
 #sound button[aria-pressed=false]{text-decoration:line-through}
 @media (max-width:560px){#label{display:none}#bar{flex-wrap:wrap;justify-content:center}}
-@media (max-height:420px){#start{max-height:calc(100vh - 40px);overflow-y:auto}} /* 낮은 창에서도 시작 단추에 닿게 */
-@media (prefers-reduced-motion:reduce){#bar{transition:none}}
+@media (max-width:640px){#start{background:linear-gradient(#141a3cd9,#141a3cbf 70%,#141a3c80)}}
+@media (max-height:480px){#start{padding-block:18px}#start p{margin-bottom:12px}#start dl{gap:1px 20px;margin-bottom:14px}}
+@media (prefers-reduced-motion:reduce){#bar,canvas{transition:none}}
+.still canvas{transition:none}
 </style>
 </head>
 <body>
 <div id="fade"></div>
-<section id="start" hidden>
+<section id="start" data-state="loading">
   <h1>비 갠 저녁, 뚝섬한강공원</h1>
-  <dl><dt>W A S D</dt><dd>걷기</dd><dt>마우스</dt><dd>둘러보기</dd><dt>Shift</dt><dd>빠르게 걷기</dd><dt>T</dt><dd>저녁 시간 멈추기, 잇기</dd><dt>M</dt><dd>소리 끄기, 켜기</dd><dt>Esc</dt><dd>마우스를 풀고 시간, 소리, 화질 고르기</dd></dl>
+  <p class="lead">비가 막 그친 11월의 강변을 걸어 보세요.</p>
+  <dl><dt>W A S D</dt><dd>걷기</dd><dt>마우스</dt><dd>둘러보기</dd><dt>Shift</dt><dd>빠르게 걷기</dd><dt>T</dt><dd>저녁 시간 멈추기, 잇기</dd><dt>M</dt><dd>소리 끄기, 켜기</dd><dt>Esc</dt><dd>마우스를 풀고 설정 열기</dd></dl>
+  <p class="touch-only">걷기는 키보드와 마우스가 있는 컴퓨터에서 할 수 있습니다. 여기서는 화면을 끌어 둘러보고, 아래 막대로 저녁 시간을 바꿀 수 있습니다.</p>
+  <p id="note" role="alert"></p>
   <button id="go" disabled>불러오는 중</button>
+  <noscript><p>이 장면을 열려면 자바스크립트를 켜야 합니다.</p></noscript>
 </section>
 <div id="bar"><button id="play">멈춤</button><input id="time" type="range" aria-label="해가 진 뒤 지난 시간(분)" /><span id="label"></span>
-  <div id="sound" role="group" aria-label="소리"><button data-s="music">음악</button><button data-s="steps">발소리</button></div>
+  <div id="sound" role="group" aria-label="소리"><button data-s="music">음악</button><button data-s="steps">발소리</button><button data-s="around">강과 전동차</button></div>
   <div id="quality" role="group" aria-label="화질"><button data-q="high">높음</button><button data-q="medium">보통</button><button data-q="low">낮음</button></div></div>
+<script>
+// 스크립트 자체를 받지 못하면 boot.ts가 안내할 수 없다
+addEventListener('error', (e) => {
+  if (!(e.target instanceof HTMLScriptElement)) return;
+  const go = document.getElementById('go');
+  document.getElementById('start').dataset.state = 'error';
+  document.getElementById('note').textContent = '파일을 다 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+  go.disabled = false; go.textContent = '다시 시도'; go.onclick = () => location.reload();
+}, true);
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

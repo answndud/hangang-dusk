@@ -1,0 +1,7 @@
+dist
+assets
+captures
+references
+package-lock.json
+*.md
+index.html

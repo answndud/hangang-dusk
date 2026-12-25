@@ -4,14 +4,14 @@
 
 **바로 걸어 보기: https://hangang-dusk.pages.dev**
 
-![대표 구도, 일몰 15분 뒤](captures/closeup/after/view1_time15.jpg)
+![대표 구도, 일몰 15분 뒤](captures/polish/view1_time15.jpg)
 
 ## 바로 보기
 
 설치 없이 위 주소를 열고 `걷기 시작`을 누르면 된다.
 
-- 키보드와 마우스가 있는 컴퓨터가 필요하다. 터치로 걷는 조작은 없어서 휴대폰에서는 돌아다닐 수 없다.
-- 처음 열 때 25MB쯤을 내려받고, 빛과 바닥을 준비하느라 화면이 뜨기까지 시간이 걸린다.
+- 걸으려면 키보드와 마우스가 있는 컴퓨터가 필요하다. 휴대폰에서는 화면을 끌어 둘러보고 저녁 시간을 바꿀 수만 있다.
+- 처음 열 때 8MB쯤을 내려받는다. 다음부터는 브라우저에 보관한 파일을 쓴다.
 - 버벅이면 Esc로 마우스를 풀고 아래 막대에서 화질을 낮춘다.
 
 보고 싶은 자리로 바로 가는 링크다. 시각을 지정해 두어서 저녁은 그 순간에 멈춰 있고, 걸어 다닐 수는 있다.
@@ -31,11 +31,12 @@
 - **흐르는 저녁.** 분홍빛 하늘이 남색으로 가라앉고, 가로등과 건물 불빛이 차례로 켜진다.
 - **비에 젖은 바닥.** 물웅덩이와 강물에 다리의 조명과 전동차의 불빛이 비친다.
 - **들어갈 수 있는 편의점.** 값표가 붙은 상품과 계산대, 영수증을 보는 점원을 가까이서 볼 수 있다.
-- **소리.** 잔잔한 배경 음악과 젖은 바닥을 밟는 발소리가 난다.
+- **소리.** 잔잔한 배경 음악과 발소리 사이로 강물이 찰랑이고, 전동차가 다가오면 다리가 울린다.
+- **먼 사람들.** 강변길 저편으로 산책하는 사람들의 그림자가 지나간다.
 
 | 편의점 앞, 50분 | 매장 안에서 본 강, 50분 |
 |---|---|
-| ![편의점 앞](captures/inside/front_time50.jpg) | ![매장 안에서 본 강](captures/inside/river_time50.jpg) |
+| ![편의점 앞](captures/polish/front_time50.jpg) | ![매장 안에서 본 강](captures/polish/river_time50.jpg) |
 
 ## 내 컴퓨터에서 실행
 
@@ -59,9 +60,9 @@ npm run dev
 | 마우스 | 둘러보기 (화면을 누르면 마우스를 잡고 Esc로 푼다) |
 | Shift | 빠르게 걷기 |
 | T | 저녁 시간 멈추기, 잇기. 50분에서 누르면 처음으로 돌아간다 |
-| M | 음악과 발소리 모두 끄기, 켜기 |
+| M | 소리 모두 끄기, 켜기 |
 
-마우스를 풀고 움직이면 아래에 막대가 나온다. 아무 시각이나 고르고 화질(높음, 보통, 낮음)을 바꿀 수 있다. 시간을 멈춰도 전동차와 물결은 계속 움직인다. 음악과 발소리는 막대에서 따로 끌 수 있다.
+마우스를 풀고 움직이면 아래에 막대가 나온다. 아무 시각이나 고르고 화질(높음, 보통, 낮음)을 바꿀 수 있다. 시간을 멈춰도 전동차와 물결은 계속 움직인다. 음악, 발소리, 강과 전동차 소리는 막대에서 따로 끌 수 있다.
 
 편의점 문은 다가가면 열리고 멀어지면 닫힌다. 계산대 뒤에는 들어갈 수 없다.
 
@@ -69,7 +70,7 @@ npm run dev
 
 ## 고정 시점
 
-`?view=1&time=15&train=0.5`처럼 주소에 붙인다.
+`?view=1&time=15&train=0.5`처럼 주소에 붙인다. 범위를 넘는 값은 끝값으로 맞추고, 없는 값은 무시한다.
 
 | 매개변수 | 값 |
 |---|---|
@@ -105,26 +106,29 @@ npm run dev
 
 ## 만드는 사람을 위해
 
-간접광은 미리 계산해 `public/bake/`에 넣어 두었다. 색이 아니라 빛 여덟 갈래가 닿는 비율을 담고 있어서 시각을 바꿔도 다시 구울 필요가 없다. 건물이나 시설물의 형태를 바꾸면 다시 굽는다.
+간접광은 미리 계산해 `assets/bake/`에 넣어 두었다. 색이 아니라 빛 여덟 갈래가 닿는 비율을 담고 있어서 시각을 바꿔도 다시 구울 필요가 없다. 건물이나 시설물의 형태를 바꾸면 다시 굽는다.
 
 | 명령 | 하는 일 |
 |---|---|
 | `npm run bake` | 간접광 다시 굽기. `ONLY=store,yard`로 일부만, `RAYS=16`으로 초안 품질, `WORKERS=8`로 코어 수에 맞추기 |
-| `npm run clerk` | 편의점 점원 다시 빚기(`tools/bake/sculpt.ts` → `public/bake/clerk.bin`). 끝나면 `ONLY=goods,shop npm run bake` |
+| `npm run clerk` | 편의점 점원 다시 빚기(`tools/bake/sculpt.ts` → `assets/bake/clerk.bin`). 끝나면 `ONLY=goods,shop npm run bake` |
 | `npm run capture -- 폴더 "view=1&time=15"` | 고정 시점 캡처 |
-| `node tools/interact.mjs` | 걷기, 충돌, 편의점 드나들기, 시간 막대, 화질 전환 확인 |
+| `npm run check` | 빌드와 아래 세 검사를 차례로 모두 돌린다. 올릴 때마다 GitHub Actions에서도 돈다 |
+| `npm run test:baked` | 형태를 바꾸고 빛을 다시 굽지 않았는지 검사 |
+| `npm run test:interact` | 걷기, 충돌, 편의점 드나들기, 시간 막대, 화질 전환 확인 |
 | `node tools/motion.mjs` | 전동차의 속도와 간격 검사 |
-| `node tools/walls.mjs` | 편의점 안까지 마구 걸어 물체 속에 끼는지, 통로마다 설 수 있는지 검사 |
+| `npm run test:walls` | 편의점 안까지 마구 걸어 물체 속에 끼는지, 통로마다 설 수 있는지 검사 |
+| `npm run format` | 자동 정렬 |
 | `node tools/stats.mjs medium` | 시점마다 그리기 호출, 삼각형, 픽셀 수 세기 |
 
-매장 소리를 붙일 자리는 `src/world/door.ts`의 `StoreDoor`에 있다. `inside`(매장 안인지), `open`(0~1)을 읽거나 `onOpen`, `onClose`, `onInside`에 함수를 건다. 지금은 아무 소리도 내지 않는다.
+매장 소리를 붙일 자리는 `src/world/door.ts`의 `StoreDoor`에 있다. `inside`(매장 안인지), `open`(0~1)을 읽거나 `onOpen`, `onClose`, `onInside`에 함수를 건다. 지금은 문소리가 없고, 안에 들어가면 강과 전동차 소리만 먹먹해진다.
 
-캡처와 조작 확인에는 Playwright가 따로 필요하다.
+캡처와 조작 확인에는 크로미움이 필요하다. 없으면 `npx playwright install chromium`으로 받는다.
 
 ### 배포
 
-`main`에 올리면 Cloudflare Pages(프로젝트 `hangang-dusk`)가 `npm run build`를 돌려 https://hangang-dusk.pages.dev 에 `dist/`를 올린다. 다른 브랜치는 올리지 않는다. 구운 빛과 점원은 `public/bake/`의 파일을 그대로 쓰므로, 형태를 바꿨다면 다시 구운 파일까지 커밋해야 한다.
+`main`에 올리면 Cloudflare Pages(프로젝트 `hangang-dusk`)가 `npm run build`를 돌려 https://hangang-dusk.pages.dev 에 `dist/`를 올린다. 다른 브랜치는 올리지 않는다. 구운 빛과 점원은 `assets/bake/`의 파일을 그대로 쓰므로, 형태를 바꿨다면 다시 구운 파일까지 커밋해야 한다.
 
 Three.js(WebGL2), TypeScript, Vite로 만들었다. 서버에서 도는 코드는 없다.
 
-외부 자산은 [ASSETS.md](ASSETS.md), 자료 조사는 [docs/research.md](docs/research.md), 고친 과정은 [docs/improvements.md](docs/improvements.md)에 있다.
+외부 자산은 [ASSETS.md](ASSETS.md), 자료 조사는 [docs/research.md](docs/research.md), 고친 과정은 [docs/improvements.md](docs/improvements.md), 앞으로 고칠 것은 [docs/backlog.md](docs/backlog.md)에 있다.

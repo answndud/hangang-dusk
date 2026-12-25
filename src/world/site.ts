@@ -15,6 +15,38 @@ import { yard } from './yard';
 /** 상품마다 먼 모양의 정점 자리. 가까운 모양이 여기서 빛을 빌린다 */
 export let FAR_RANGES: Ranges = [];
 export function siteChunks(): Chunk[] {
-  const mk = (name: string, f: (g: Geo, l: Light[]) => void): Chunk => { const geo = new Geo(), lights: Light[] = []; f(geo, lights); return { name, geo, z: [0], bakeAt: 0, lights }; };
-  return [mk('store', store), { ...mk('goods', (g) => atStore(g, () => { FAR_RANGES = farGoods(g); staff(g, false); })), show: 'far' }, { ...mk('shop', (g) => atStore(g, () => { detail(g, STORE.w / 2, STORE.d / 2); staff(g, true); })), show: 'near' }, mk('yard', yard), mk('props', props), mk('plants', plants), mk('food', food), mk('under', under), mk('rear', rear), mk('east', east)];
+  const mk = (name: string, f: (g: Geo, l: Light[]) => void): Chunk => {
+    const geo = new Geo(),
+      lights: Light[] = [];
+    f(geo, lights);
+    return { name, geo, z: [0], bakeAt: 0, lights };
+  };
+  return [
+    mk('store', store),
+    {
+      ...mk('goods', (g) =>
+        atStore(g, () => {
+          FAR_RANGES = farGoods(g);
+          staff(g, false);
+        }),
+      ),
+      show: 'far',
+    },
+    {
+      ...mk('shop', (g) =>
+        atStore(g, () => {
+          detail(g, STORE.w / 2, STORE.d / 2);
+          staff(g, true);
+        }),
+      ),
+      show: 'near',
+    },
+    mk('yard', yard),
+    mk('props', props),
+    mk('plants', plants),
+    mk('food', food),
+    mk('under', under),
+    mk('rear', rear),
+    mk('east', east),
+  ];
 }

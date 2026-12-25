@@ -20,11 +20,19 @@ vec4 clouds(vec3 d){
   return vec4(mix(skyClear(d),col,.9),a);
 }`;
 export function createSky(): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: true, uniforms: { ...U }, name: 'sky',
-    vertexShader: `${SITE_VERT} varying vec3 vD; void main(){ vec3 d=position; vD=mat3(uSiteInv)*d; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.); gl_Position=p.xyww; }`,
-    fragmentShader: `${COMMON}${CLOUDS} varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=skyClear(vec3(d.x,abs(d.y),d.z)); vec4 k=clouds(d); gl_FragColor=vec4(mix(c,k.rgb,k.a),6000.); }`,
-  }));
-  m.frustumCulled = false; m.renderOrder = -10;
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 48, 24),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: true,
+      uniforms: { ...U },
+      name: 'sky',
+      vertexShader: `${SITE_VERT} varying vec3 vD; void main(){ vec3 d=position; vD=mat3(uSiteInv)*d; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.); gl_Position=p.xyww; }`,
+      fragmentShader: `${COMMON}${CLOUDS} varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=skyClear(vec3(d.x,abs(d.y),d.z)); vec4 k=clouds(d); gl_FragColor=vec4(mix(c,k.rgb,k.a),6000.); }`,
+    }),
+  );
+  m.frustumCulled = false;
+  m.renderOrder = -10;
   return m;
 }
