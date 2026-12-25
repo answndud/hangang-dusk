@@ -357,6 +357,16 @@ export async function signTexture(): Promise<{ signs: THREE.CanvasTexture; goods
       t(l[2], w / 2, h - 28, 26, fg, KR, 'center');
     }),
   );
+  // 유리에 붙인 포스터의 뒷면: 종이 너머로 좌우가 뒤집힌 그림이 옅게 비친다
+  for (const n of ['p0', 'p2']) {
+    const [x, y, pw, ph] = SIGNS[n];
+    on(`${n}b`, '#a8a193', (w, h) => {
+      c.translate(w, 0);
+      c.scale(-1, 1);
+      c.globalAlpha = 0.25;
+      c.drawImage(cv, x, y, pw, ph, 0, 0, w, h);
+    });
+  }
   // 아이스크림 냉동고
   on('iceHead', '#2f7fb0', (w, h) => t('아이스크림', w / 2, h / 2 + 4, 62, '#fff', FAT, 'center'));
   on('ice', '#e9f4f6', () => {
