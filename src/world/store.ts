@@ -226,14 +226,25 @@ function front(g: Geo, W: number, D: number) {
       g.at(0, 0.166 * (1 - t) + 0.013 * t, z0 - 0.02 + (z1 - z0 + 0.02) * t, 0, () => g.box(b - a - 0.06, 0.005, 0.012, mid, 0, 0), 0.21);
     }
   }
-  // 유리에 붙인 포스터: 안이 들여다보이도록 양 끝에 하나씩만. 안에서 보면 흰 뒷면이다
+  // 유리 안쪽에 테이프로 붙인 포스터: 안이 들여다보이도록 양 끝에 하나씩만. 안에서 보면 뒷면에 그림이 옅게 비친다
   for (const [n, pw, ph, x, y] of [
     ['p0', 0.44, 0.62, -3.95, 1.75],
     ['p2', 0.4, 0.56, 3.95, 1.75],
   ] as const) {
-    g.sign(n, pw, ph, x, F + y, z + 0.012);
-    g.use('paint', rgb(0xcfcac0));
-    g.box(pw, ph, 0.002, x, F + y, z + 0.009, { seg: 0.3 }, 's');
+    g.sign(n, pw, ph, x, F + y, z - 0.008);
+    g.sign(`${n}b`, pw, ph, x, F + y, z - 0.01, 0, 0, Math.PI);
+    g.use('paint', rgb(0xb3ad9c));
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        g.at(
+          x + a * (pw / 2 - 0.004),
+          F + y + b * (ph / 2 - 0.004),
+          z - 0.0115,
+          0,
+          () => g.box(0.062, 0.019, 0.0006, 0, 0, 0),
+          0,
+          -a * b * 0.79,
+        );
   }
   // 차양과 간판
   g.use('paint', rgb(0x35393d));

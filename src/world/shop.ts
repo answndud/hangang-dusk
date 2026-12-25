@@ -1,7 +1,7 @@
 /**
  * 편의점 안. 편의점 로컬 좌표를 쓴다. 상호와 상품은 지어낸 것이다.
- *  room: 밖에서도 보이는 큰 모양(진열대, 냉장고, 계산대, 천장, 의자)
- *  detail: 매장 안이나 문 앞에서만 그리는 세부(값표, 계산대 위 물건, 손잡이와 경첩, 천장 설비)
+ *  room: 밖에서도 보이는 모양(진열대, 냉장고, 계산대와 그 위의 물건, 천장, 의자)
+ *  detail: 매장 안이나 문 앞에서만 그리는 세부(값표, 손잡이와 경첩, 천장 설비)
  */
 import { clerk, tag } from './clerk';
 import { GLOW, Geo, rgb, v3 } from './geo';
@@ -56,6 +56,7 @@ export function room(g: Geo, W: number, D: number) {
   ramen(g);
   rows(g);
   counter(g);
+  onCounter(g);
   microwave(g);
   // 창가 바 테이블과 의자. 강 쪽 창 아래에도 하나 둔다
   const leg = (x: number, z: number) => {
@@ -408,7 +409,6 @@ export function detail(g: Geo, _W: number, D: number) {
         );
     }
   });
-  onCounter(g);
   nearClerk(g);
   // 전자레인지의 조작판과 시계, 온수기 꼭지, 젓가락과 냅킨
   g.at(S.x1 - 0.01, 0, (S.micro.z0 + S.micro.z1) / 2, -Math.PI / 2, () => {
@@ -452,7 +452,10 @@ export function detail(g: Geo, _W: number, D: number) {
   g.use('wood', rgb(0xc8a878));
   for (const s of [0, 0.012]) g.at(S.x0 + 0.24, F + 1.136, 1.5 + s, 0.4, () => g.box(0.2, 0.005, 0.005, 0, 0, 0));
 }
-/** 계산대 위: 카드 단말기, 스캐너, 손님 화면, 껌과 사탕, 군고구마, 커피 기계 */
+/**
+ * 계산대 위: 카드 단말기, 스캐너, 손님 화면, 껌과 사탕, 군고구마, 커피 기계.
+ * 문밖에서도 보이므로 한 벌로 늘 그린다. 멀어서 한 픽셀이 안 되는 조각은 batch.ts가 뺀다
+ */
 function onCounter(g: Geo) {
   const x0 = S.counter.x0;
   g.at(
@@ -622,8 +625,8 @@ function potato(g: Geo, x: number, y: number, z: number, s: number) {
     col = [0x5c4438, 0x4e3a33, 0x66503f][Math.floor(Math.abs(s * 7)) % 3];
   g.at(x, y, z, Math.sin(s) * 0.35, () =>
     g.grid(
-      14,
       10,
+      8,
       (u, v) => {
         const a = u * 6.28319,
           t = v * 2 - 1,

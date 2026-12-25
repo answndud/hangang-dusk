@@ -58,8 +58,8 @@ function arm(s: number, S: P3, W: P3, pole: P3, L1 = 0.282, L2 = 0.252): Arm {
     e = a.clone().addScaledVector(u, x).addScaledVector(n, h);
   return { s, S, E: [e.x, e.y, e.z], W, in: n.negate(), L1, L2 };
 }
-const RIGHT = arm(-1, [-0.168, 1.366, 0.052], [-0.098, 1.058, 0.428], [-0.75, -0.35, -0.35]),
-  LEFT = arm(1, [0.17, 1.388, 0.03], [0.212, 1.046, 0.372], [0.8, -0.1, -0.6]);
+const RIGHT = arm(-1, [-0.168, 1.35, 0.052], [-0.098, 1.058, 0.428], [-0.75, -0.35, -0.35]),
+  LEFT = arm(1, [0.17, 1.372, 0.03], [0.212, 1.046, 0.372], [0.8, -0.1, -0.6]);
 
 // ── 몸통: 높이마다의 단면. 오른발에 무게를 실어 골반이 오른쪽으로 빠지고 어깨는 오른쪽이 조금 낮다 ──
 const RINGS = [
@@ -106,7 +106,7 @@ const trunk: Field = (x, y0, z) => {
     gv = (v ** 3 + 0.75 * v * u * u) / k ** 3 / b;
   let d = (L - 1) / Math.max(Math.hypot(gu, gv), 4);
   d = carve(d, 1.408 - y, 0.05);
-  for (const s of [-1, 1]) d = join(d, bone(x, y, z, [s * 0.03, 1.428, 0.012], [s * 0.148, 1.374, 0.03], 0.044, 0.05), 0.05);
+  for (const s of [-1, 1]) d = join(d, bone(x, y, z, [s * 0.028, 1.425, 0.012], [s * 0.148, 1.354, 0.03], 0.042, 0.049), 0.05);
   return d;
 };
 
@@ -167,7 +167,7 @@ const shirt: Field = (x, y, z) => {
     a = x < 0.03 ? sleeveR(x, y, z) : 1,
     b = x > -0.03 ? sleeveL(x, y, z) : 1;
   let d = join(join(t, a, 0.022), b, 0.022);
-  if (y > 1.39 && d < 0.06) d = carve(d, bone(x, y, z, [0.002, 1.44, 0.03], [0.002, 1.6, 0.078], 0.0575), 0.006);
+  if (y > 1.39 && d < 0.06) d = carve(d, bone(x, y, z, [0.002, 1.449, 0.032], [0.002, 1.6, 0.078], 0.066), 0.006);
   return d;
 };
 
@@ -245,9 +245,9 @@ const vest: Field = (x, y, z) => {
 };
 
 // ── 머리 (머리 좌표: 귓구멍 높이가 0, 앞이 +Z) ───────────────────
-const NECK: P3 = [0.004, 1.51, 0.062],
+const NECK: P3 = [0.004, 1.541, 0.08],
   HEAD_M = new THREE.Matrix4()
-    .compose(v3(...NECK), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.37, -0.1, 0.04, 'YXZ')), v3(1, 1, 1))
+    .compose(v3(...NECK), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, -0.1, 0.04, 'YXZ')), v3(1, 1, 1))
     .multiply(new THREE.Matrix4().makeTranslation(0, 0.034, 0.014)),
   HI = HEAD_M.clone().invert().elements;
 const inHead =
@@ -331,19 +331,19 @@ const headSkin: Field = (x, y, z) => {
 const headW = inHead(headSkin);
 /** 목: 앞으로 기운 기둥에 목빗근이 비스듬히 지난다 */
 const neck: Field = (x, y, z) => {
-  let d = bone(x, y, z, [0.002, 1.39, 0.012], [0.004, 1.53, 0.05], 0.0545, 0.0495);
+  let d = bone(x, y, z, [0.002, 1.385, 0.014], [0.004, 1.56, 0.074], 0.052, 0.0435);
   const p = headPt(0, -0.045, 0.012);
-  d = join(d, bone(x, y, z, [0.003, 1.43, 0.03], [p.x, p.y, p.z], 0.045, 0.036), 0.03);
+  d = join(d, bone(x, y, z, [0.003, 1.41, 0.03], [p.x, p.y, p.z], 0.043, 0.03), 0.03);
   for (const s of [-1, 1]) {
     const q = headPt(s * 0.058, -0.035, -0.022);
-    d = join(d, bone(x, y, z, [q.x, q.y, q.z], [s * 0.014, 1.405, 0.083], 0.0095, 0.0085), 0.018);
+    d = join(d, bone(x, y, z, [q.x, q.y, q.z], [s * 0.014, 1.392, 0.078], 0.0095, 0.0085), 0.018);
   }
   return d;
 };
 const headNeck: Field = (x, y, z) => {
   const n = neck(x, y, z),
     h = headW(x, y, z);
-  return join(h, n, 0.02);
+  return join(h, n, 0.013);
 };
 
 // ── 모자 ─────────────────────────────────────────────
@@ -500,13 +500,13 @@ function collar(g: Geo, all: Field, nu: number, nv: number) {
       const a = (u * 2 - 1) * 2.78,
         c = Math.cos(a),
         sn = Math.sin(a),
-        f = step(0.6, 2.78, Math.abs(a)),
-        base = 1.44 + 0.004 * sn - 0.046 * f,
-        h = mix(0.036, 0.031, f),
+        f = step(1.25, 2.78, Math.abs(a)),
+        base = 1.432 + 0.004 * sn - 0.05 * f,
+        h = mix(0.031, 0.025, f),
         w = mix(0.04, 0.066, f ** 2);
       const P = (r: number, y: number) => v3(0.002 + sn * (0.0605 + r), y, 0.018 + (y - 1.4) * 0.3 - c * (0.0585 + r)),
         top = base + h;
-      if (v < 0.4) return P(0.002 * (v / 0.4), base + h * (v / 0.4));
+      if (v < 0.4) return P(0.002 * (v / 0.4), mix(base - 0.012, top, v / 0.4)); // 아래 끝은 셔츠 속에 묻힌다
       if (v < 0.56) {
         const q = ((v - 0.4) / 0.16) * Math.PI;
         return P(0.002 + 0.0032 * (1 - Math.cos(q)), top + 0.0034 * Math.sin(q));
@@ -858,7 +858,7 @@ function trims(g: Geo, all: Field) {
     g,
     Array.from({ length: 41 }, (_, i, q = 40) => {
       const t = (i / q) * 2 - 1,
-        y = 1.317 + 0.125 * Math.abs(t);
+        y = 1.317 + 0.1 * Math.abs(t); // 끝은 깃 밑에 숨는다
       return drop(vestBody, v3(0.002 + Math.sign(t) * Math.max(0, y - 1.318) * 0.47, y, 0.22), FRONT, 0, 0.22);
     }),
     0.0028,
@@ -920,7 +920,7 @@ function trims(g: Geo, all: Field) {
       0.0014,
       0.0012,
       (u) => {
-        const y = mix(1.3, 1.44, u);
+        const y = mix(1.3, 1.408, u);
         return [drop(vestBody, v3(0.002 + s * (0.013 + Math.max(0, y - 1.312) * 0.5), y, 0.22), FRONT, 0, 0.2), v3(1, -0.4 * s, 0), FRONT];
       },
       () => c(VEST, 0.5),
