@@ -73,7 +73,7 @@ const early = !params.still && !params.perf;
 export const fonts = new Map(names('font').map((n) => [n.slice(5), keep(twice(n, () => bytes(n)))]));
 /** 한 번만 꺼내 쓴다. 꺼낸 뒤에는 여기서 붙잡고 있지 않아 다 쓴 원본이 메모리에 남지 않는다 */
 const baked = new Map((early ? ['bake/preview', 'bake/clerk'] : ['bake/clerk']).map((n) => [n, keep(twice(n, () => unzipped(n)))])),
-  first = early ? Promise.allSettled([...baked.values(), ...fonts.values()]) : Promise.resolve();
+  first = early ? Promise.allSettled([...baked.values(), ...fonts.values()]).then(() => {}) : Promise.resolve(); // 결과까지 붙잡지 않는다
 export const pictures = new Map(names('tex').map((n) => [n.slice(4), keep(first.then(() => twice(n, () => picture(n))))]));
 baked.set('bake/light', keep(first.then(() => twice('bake/light', () => unzipped('bake/light')))));
 
