@@ -94,8 +94,10 @@ export async function complete(): Promise<boolean> {
   if (!early) return true;
   await first;
   if (restTime() > PATIENCE) return false;
-  const rest = Promise.allSettled([baked.get('bake/light'), ...pictures.values()]).then(() => true);
-  return Promise.race([rest, new Promise<boolean>((ok) => setTimeout(ok, PATIENCE * 1.5, false))]);
+  const rest = Promise.allSettled([baked.get('bake/light'), ...pictures.values()]).then(() => true),
+    all = await Promise.race([rest, new Promise<boolean>((ok) => setTimeout(ok, PATIENCE * 1.5, false))]);
+  if (all) baked.delete('bake/preview'); // 쓰지 않을 미리보기를 붙잡지 않는다
+  return all;
 }
 /** 연 뒤에 받는 파일은 실패해도 장면을 닫지 않고, 될 때까지 뜸하게 다시 받는다 */
 export async function patiently<T>(got: Promise<T>, again: () => Promise<T>): Promise<T> {
